@@ -29,7 +29,7 @@
                     <i class="fa-solid fa-arrow-rotate-left"></i>
                     <span>Reset Parallax Settings</span>
                 </div>
-                <small>Puts the fullscreen motion parallax back to its default values.</small>
+                <small>Restores the shared motion parallax defaults.</small>
             </div>
 
             <hr />
@@ -215,8 +215,16 @@
                 </div>
             </div>
 
-            <!-- ─── Fullscreen Mode Settings ─── -->
+            <!-- ─── Full-viewport Sprite Settings ─── -->
             <div id="fe_fullscreen_settings">
+                <div id="fe_vn_sprite_mode_setting" class="fe-setting-group">
+                    <label for="fe_vn_sprite_mode">Sprite settings</label>
+                    <select id="fe_vn_sprite_mode" class="flex1 margin0">
+                        <option value="shared">Share with Fullscreen</option>
+                        <option value="separate">Separate Visual Novel settings</option>
+                    </select>
+                    <small>Controls image fit, opacity and placement. Motion parallax is shared.</small>
+                </div>
                 <div class="fe-setting-group">
                     <label for="fe_fs_object_fit">Image Fit</label>
                     <select id="fe_fs_object_fit" class="flex1 margin0">
@@ -231,7 +239,7 @@
 
                 <!-- ─── Manual Transform ─── -->
                 <div id="fe_fs_manual_settings">
-                    <small style="opacity: 0.7; display: block; margin-bottom: 4px;">
+                    <small id="fe_fs_manual_hint" style="opacity: 0.7; display: block; margin-bottom: 4px;">
                         Starts from the full image (Contain), then applies your adjustments.
                     </small>
 
@@ -249,14 +257,14 @@
                                 <span>Offset X</span>
                                 <output id="fe_fs_offset_x_value">0vw</output>
                             </label>
-                            <input id="fe_fs_offset_x" type="range" min="-100" max="100" step="1" value="0" />
+                            <input id="fe_fs_offset_x" type="range" min="-100" max="100" step="0.1" value="0" />
                         </div>
                         <div>
                             <label class="fe-range-header" for="fe_fs_offset_y">
                                 <span>Offset Y</span>
                                 <output id="fe_fs_offset_y_value">0vh</output>
                             </label>
-                            <input id="fe_fs_offset_y" type="range" min="-100" max="100" step="1" value="0" />
+                            <input id="fe_fs_offset_y" type="range" min="-100" max="100" step="0.1" value="0" />
                         </div>
                     </div>
 
@@ -265,7 +273,7 @@
                             <span>Rotation</span>
                             <output id="fe_fs_rotation_value">0°</output>
                         </label>
-                        <input id="fe_fs_rotation" type="range" min="-180" max="180" step="1" value="0" />
+                        <input id="fe_fs_rotation" type="range" min="-180" max="180" step="0.1" value="0" />
                     </div>
 
                     <div class="fe-setting-group fe-inline-row">
@@ -493,10 +501,10 @@
 
                 <div class="fe-setting-group">
                     <label for="fe_fs_opacity">Opacity</label>
-                    <input id="fe_fs_opacity" type="number" class="text_pole" min="0" max="1" step="0.05" value="0.15" />
+                    <input id="fe_fs_opacity" type="number" class="text_pole" min="0" max="1" step="0.01" value="0.15" />
                 </div>
 
-                <div class="fe-setting-group">
+                <div id="fe_fs_z_index_setting" class="fe-setting-group">
                     <label for="fe_fs_z_index">Z-Index</label>
                     <small>Set to <tt>0</tt> to render behind chat, or higher to overlay.</small>
                     <input id="fe_fs_z_index" type="number" class="text_pole" min="-1" max="99999" value="0" />
@@ -545,37 +553,6 @@
                             <option value="scene">Background and sprite</option>
                             <option value="background">Background only</option>
                         </select>
-                    </div>
-                    <div class="fe-setting-group">
-                        <label for="fe_vn_object_fit">Sprite fit</label>
-                        <select id="fe_vn_object_fit" class="flex1 margin0">
-                            <option value="">Use fullscreen fit</option>
-                            <option value="contain">Contain</option>
-                            <option value="cover">Cover (fill, may crop)</option>
-                            <option value="fill">Fill (stretch)</option>
-                            <option value="scale-down">Scale down</option>
-                            <option value="none">None (original size)</option>
-                        </select>
-                    </div>
-                    <div class="fe-setting-group">
-                        <label for="fe_vn_opacity">Sprite opacity</label>
-                        <input id="fe_vn_opacity" type="number" class="text_pole" min="0" max="1" step="0.01" placeholder="Use fullscreen opacity" />
-                    </div>
-                    <div class="fe-setting-group">
-                        <label for="fe_vn_scale">Sprite scale</label>
-                        <input id="fe_vn_scale" type="number" class="text_pole" min="0.1" max="3" step="0.01" placeholder="Use fullscreen scale" />
-                    </div>
-                    <div class="fe-setting-group">
-                        <label for="fe_vn_x">Horizontal sprite offset (% of screen)</label>
-                        <input id="fe_vn_x" type="number" class="text_pole" min="-100" max="100" step="0.1" placeholder="Use fullscreen offset" />
-                    </div>
-                    <div class="fe-setting-group">
-                        <label for="fe_vn_y">Vertical sprite offset (% of screen)</label>
-                        <input id="fe_vn_y" type="number" class="text_pole" min="-100" max="100" step="0.1" placeholder="Use fullscreen offset" />
-                    </div>
-                    <div class="fe-setting-group">
-                        <label for="fe_vn_rotation">Sprite rotation (°)</label>
-                        <input id="fe_vn_rotation" type="number" class="text_pole" min="-180" max="180" step="0.1" placeholder="Use fullscreen rotation" />
                     </div>
                 </details>
 

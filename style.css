@@ -202,7 +202,11 @@
     max-height: var(--fe-vn-visible-height);
 }
 
-/* ---------- Fullscreen on-screen transform editor ---------- */
+/* ---------- On-screen transform editor ---------- */
+#floating-expression-holder.fe-adjusting {
+    z-index: 100 !important;
+}
+
 /* z-index 200 keeps the frame above the chat (z-index 30) and below
    SillyTavern's nav panels (z-index 3000+), so the settings panel
    underneath stays clickable. */

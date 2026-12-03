@@ -109,7 +109,7 @@ const DEFAULT_SETTINGS = {
         },
     },
 
-    // Visual Novel mode. Null fields follow the active theme or fullscreen appearance.
+    // Visual Novel layout and optional separate sprite appearance.
     visualNovel: {
         start: 50,
         fade: 10,
@@ -118,12 +118,8 @@ const DEFAULT_SETTINGS = {
         tint_alpha: null,
         blur: null,
         blur_scope: 'scene',
-        object_fit: null,
-        opacity: null,
-        scale: null,
-        x: null,
-        y: null,
-        rotation: null,
+        sprite_mode: 'shared',
+        sprite: null,
     },
 
     // Custom mode
@@ -156,13 +152,6 @@ const TRANSFORM_LIMITS = {
     rotation: { min: -180, max: 180 },
 };
 
-// Z-index used while the on-screen editor is open. Must sit above the chat
-// (#chat is z-index 30, and being a stacking context it caps everything inside)
-// but below SillyTavern's nav panels (z-index 3000+), so the settings panel
-// stays clickable underneath the sprite. The editor frame uses the next step
-// up from style.css.
-const ADJUST_SPRITE_Z_INDEX = 100;
-
 const ADJUST_FRAME_ID = 'fe-adjust-frame';
 const ADJUST_TOOLBAR_ID = 'fe-adjust-toolbar';
 const ADJUST_HANDLES = ['nw', 'ne', 'sw', 'se'];
@@ -190,6 +179,44 @@ let hiddenNavPanels = [];
 /** @returns {typeof DEFAULT_SETTINGS} */
 function getSettings() {
     return extension_settings[EXTENSION_NAME];
+}
+
+function isFullViewportMode(mode) {
+    return mode === 'fullscreen' || mode === 'visual-novel';
+}
+
+function usesSeparateSprite(settings) {
+    return settings.displayMode === 'visual-novel' && settings.visualNovel.sprite_mode === 'separate';
+}
+
+function getSpriteSettings(settings = getSettings()) {
+    return usesSeparateSprite(settings) ? settings.visualNovel.sprite : settings.fullscreen;
+}
+
+function copySpriteSettings({ objectFit, opacity, transform }) {
+    const placement = objectFit === 'manual' ? transform : DEFAULT_SETTINGS.fullscreen.transform;
+    return { objectFit, opacity, transform: { ...placement } };
+}
+
+/** Move legacy per-field overrides into a separate profile without changing the rendered pose. */
+function migrateVisualNovelSprite({ fullscreen, visualNovel }) {
+    const previousKeys = ['object_fit', 'opacity', 'scale', 'x', 'y', 'rotation'];
+    if (previousKeys.some(key => visualNovel[key] != null) && !visualNovel.sprite) {
+        const sprite = copySpriteSettings(fullscreen);
+        sprite.objectFit = visualNovel.object_fit ?? sprite.objectFit;
+        sprite.opacity = visualNovel.opacity ?? sprite.opacity;
+        for (const key of Object.keys(sprite.transform)) {
+            sprite.transform[key] = visualNovel[key] ?? sprite.transform[key];
+        }
+        visualNovel.sprite = sprite;
+        visualNovel.sprite_mode = 'separate';
+    }
+    for (const key of previousKeys) {
+        delete visualNovel[key];
+    }
+    if (visualNovel.sprite_mode === 'separate' && !visualNovel.sprite) {
+        visualNovel.sprite = copySpriteSettings(fullscreen);
+    }
 }
 
 /** Recursively fill in missing keys from defaults. Existing values win. */
@@ -226,6 +253,7 @@ function initSettings() {
         extension_settings[EXTENSION_NAME] = {};
     }
     mergeDefaults(extension_settings[EXTENSION_NAME], DEFAULT_SETTINGS);
+    migrateVisualNovelSprite(getSettings());
     liftUntouchedParallax();
 }
 
@@ -261,11 +289,9 @@ function loadSettingsUI() {
     $('#fe_window_click_opacity').val(s.window.clickOpacity);
     $('#fe_window_z_index').val(s.window.zIndex);
 
-    // Fullscreen
-    $('#fe_fs_object_fit').val(s.fullscreen.objectFit);
-    $('#fe_fs_opacity').val(s.fullscreen.opacity);
+    // Full-viewport sprite
     $('#fe_fs_z_index').val(s.fullscreen.zIndex);
-    syncTransformControls();
+    syncSpriteControls();
     syncParallaxControls();
     syncBreathingControls();
     syncVisualNovelControls();
@@ -278,7 +304,6 @@ function loadSettingsUI() {
     toggleDetectionModeUI(s.detectionMode);
     toggleDisplayModeUI(s.displayMode);
     toggleWindowCustomSize(s.window.sizePreset);
-    toggleFsManualUI(s.fullscreen.objectFit);
 }
 
 function toggleDetectionModeUI(mode) {
@@ -288,7 +313,9 @@ function toggleDetectionModeUI(mode) {
 
 function toggleDisplayModeUI(mode) {
     $('#fe_window_settings').toggle(mode === 'window');
-    $('#fe_fullscreen_settings').toggle(mode === 'fullscreen');
+    $('#fe_fullscreen_settings').toggle(isFullViewportMode(mode));
+    $('#fe_fs_z_index_setting').toggle(mode === 'fullscreen');
+    $('#fe_vn_sprite_mode_setting').toggle(mode === 'visual-novel');
     $('#fe_vn_settings').toggle(mode === 'visual-novel');
     $('#fe_custom_settings').toggle(mode === 'custom');
 }
@@ -297,12 +324,20 @@ function toggleWindowCustomSize(preset) {
     $('#fe_window_custom_size').toggle(preset === 'custom');
 }
 
-function toggleFsManualUI(fit) {
-    $('#fe_fs_manual_settings').toggle(fit === 'manual');
+function syncSpriteControls() {
+    const settings = getSettings();
+    const { objectFit, opacity } = getSpriteSettings(settings);
+    const manual = objectFit === 'manual';
+    $('#fe_fs_object_fit').val(objectFit);
+    $('#fe_fs_opacity').val(opacity);
+    $('#fe_fs_manual_settings').toggle(manual || usesSeparateSprite(settings));
+    $('#fe_fs_manual_hint, #fe_fs_adjust_toggle').toggle(manual);
+    syncTransformControls();
 }
 
 function syncVisualNovelControls() {
     for (const [key, value] of Object.entries(getSettings().visualNovel)) {
+        if (key === 'sprite') continue;
         $(`#fe_vn_${key}`).val(value ?? '');
     }
     updateVisualNovelReadouts();
@@ -327,6 +362,7 @@ function refreshVisualNovel() {
 
 function bindVisualNovelControls() {
     for (const key of Object.keys(DEFAULT_SETTINGS.visualNovel)) {
+        if (key === 'sprite' || key === 'sprite_mode') continue;
         const control = $(`#fe_vn_${key}`);
         control.on('input change', function (event) {
             if (this.validity.badInput || this.validity.patternMismatch) return;
@@ -340,7 +376,6 @@ function bindVisualNovelControls() {
             if (settings[key] === value) return;
             settings[key] = value;
             updateVisualNovelReadouts();
-            applyVisualNovelStyles();
             refreshVisualNovel();
             saveSettings();
         });
@@ -348,10 +383,23 @@ function bindVisualNovelControls() {
             this.value = getSettings().visualNovel[key] ?? '';
         });
     }
+    $('#fe_vn_sprite_mode').on('change', function () {
+        const { fullscreen, visualNovel } = getSettings();
+        stopAdjusting();
+        visualNovel.sprite_mode = this.value;
+        if (this.value === 'separate') {
+            visualNovel.sprite ??= copySpriteSettings(fullscreen);
+        }
+        syncSpriteControls();
+        applyFullViewportStyles();
+        saveSettings();
+    });
     $('#fe_vn_reset').on('click', () => {
+        stopAdjusting();
         Object.assign(getSettings().visualNovel, DEFAULT_SETTINGS.visualNovel);
         syncVisualNovelControls();
-        applyVisualNovelStyles();
+        syncSpriteControls();
+        applyFullViewportStyles();
         refreshVisualNovel();
         saveSettings();
     });
@@ -366,6 +414,7 @@ function bindSettingsListeners() {
         if (getSettings().enabled) {
             detectAndRenderFromLastMessage();
         } else {
+            stopAdjusting();
             hideHolder();
         }
     });
@@ -428,9 +477,12 @@ function bindSettingsListeners() {
     // ── Display mode ──
     $('#fe_display_mode').on('change', function () {
         const mode = String($(this).val());
+        stopAdjusting();
         getSettings().displayMode = mode;
         toggleDisplayModeUI(mode);
+        syncSpriteControls();
         applyDisplayMode();
+        if (getContext().chatId) promptForMotionAccess();
         saveSettings();
     });
     bindVisualNovelControls();
@@ -519,31 +571,32 @@ function bindSettingsListeners() {
         saveSettings();
     });
 
-    // ── Fullscreen settings ──
+    // ── Full-viewport sprite settings ──
     $('#fe_fs_object_fit').on('change', function () {
         const fit = String($(this).val());
-        getSettings().fullscreen.objectFit = fit;
-        toggleFsManualUI(fit);
+        getSpriteSettings().objectFit = fit;
         if (fit !== 'manual') {
             stopAdjusting();
         }
-        applyFullscreenStyles();
+        syncSpriteControls();
+        applyFullViewportStyles();
         saveSettings();
     });
 
     $('#fe_fs_opacity').on('input', function () {
-        getSettings().fullscreen.opacity = parseFloat($(this).val()) || 0.15;
-        applyFullscreenStyles();
+        if (!Number.isFinite(this.valueAsNumber)) return;
+        getSpriteSettings().opacity = clamp(this.valueAsNumber, 0, 1);
+        applyFullViewportStyles();
         saveSettings();
     });
 
     $('#fe_fs_z_index').on('input', function () {
         getSettings().fullscreen.zIndex = parseInt($(this).val(), 10) || 0;
-        applyFullscreenStyles();
+        applyFullViewportStyles();
         saveSettings();
     });
 
-    // ── Manual transform (fullscreen) ──
+    // ── Sprite placement ──
     for (const [selector, key] of [
         ['#fe_fs_scale', 'scale'],
         ['#fe_fs_offset_x', 'x'],
@@ -551,8 +604,8 @@ function bindSettingsListeners() {
         ['#fe_fs_rotation', 'rotation'],
     ]) {
         $(selector).on('input', function () {
-            getSettings().fullscreen.transform[key] = parseFloat($(this).val());
-            applyFullscreenStyles();
+            getSpriteSettings().transform[key] = parseFloat($(this).val());
+            applyFullViewportStyles();
             updateAdjustFrame();
             updateTransformLabels();
             saveSettings();
@@ -569,7 +622,7 @@ function bindSettingsListeners() {
         }
     });
 
-    // ── Motion parallax (fullscreen) ──
+    // ── Shared motion parallax ──
     $('#fe_parallax_enabled').on('change', async function () {
         getSettings().fullscreen.parallax.enabled = !!$(this).prop('checked');
         saveSettings();
@@ -639,7 +692,7 @@ function bindSettingsListeners() {
     $('#fe_parallax_reset').on('click', async function () {
         const confirmed = await Popup.show.confirm(
             'Reset parallax settings?',
-            'The fullscreen motion parallax settings go back to their defaults. Everything else stays as it is.');
+            'The motion parallax settings for Fullscreen and Visual Novel go back to their defaults.');
         if (!confirmed) return;
 
         // The sampler reads the settings object directly, so restoring the
@@ -671,7 +724,7 @@ function bindSettingsListeners() {
 }
 
 // =============================================================
-//  Motion Parallax (fullscreen only)
+//  Motion Parallax (Fullscreen and Visual Novel)
 // =============================================================
 
 /** Last status line rendered, so the per-frame update can skip the DOM. */
@@ -725,7 +778,7 @@ function updateParallaxLabels() {
 function parallaxAllowed() {
     const s = getSettings();
     const p = s.fullscreen.parallax;
-    if (!s.enabled || s.displayMode !== 'fullscreen' || !p.enabled) return false;
+    if (!s.enabled || !isFullViewportMode(s.displayMode) || !p.enabled) return false;
     if (reducedMotionMedia.matches && !p.ignoreReducedMotion) return false;
     return true;
 }
@@ -777,7 +830,7 @@ function onParallaxFrame() {
 function onParallaxChanged() {
     updateParallaxLabels();
     syncParallax();
-    applyFullscreenStyles();
+    applyFullViewportStyles();
 }
 
 /**
@@ -834,7 +887,7 @@ function promptForMotionAccess() {
 
     const settings = getSettings();
     const p = settings.fullscreen.parallax;
-    if (!settings.enabled || !p.enabled || resolveSource(p.source) !== 'motion') return;
+    if (!settings.enabled || !isFullViewportMode(settings.displayMode) || !p.enabled || resolveSource(p.source) !== 'motion') return;
 
     const status = getParallaxStatus();
     if (!status.needsPermission || status.permission === 'granted') return;
@@ -867,7 +920,7 @@ function updateParallaxStatus() {
 
     if (p.enabled) {
         if (!wantsMotion) {
-            text = status.running ? 'Active — following the mouse pointer.' : 'Waiting for fullscreen mode with a sprite on screen.';
+            text = status.running ? 'Active — following the mouse pointer.' : 'Waiting for a sprite in Fullscreen or Visual Novel mode.';
         } else if (!status.supported) {
             text = 'This device does not report motion sensors.';
             warning = true;
@@ -883,7 +936,7 @@ function updateParallaxStatus() {
         } else if (!status.running) {
             text = status.reducedMotion && !p.ignoreReducedMotion
                 ? 'Paused — your system asks for reduced motion.'
-                : 'Waiting for fullscreen mode with a sprite on screen.';
+                : 'Waiting for a sprite in Fullscreen or Visual Novel mode.';
         } else if (!status.hasSensorData) {
             text = 'Active — waiting for sensor readings.';
         } else if (status.flatPose) {
@@ -1307,10 +1360,8 @@ function applyDisplayMode() {
             applyWindowStyles();
             break;
         case 'fullscreen':
-            applyFullscreenStyles();
-            break;
         case 'visual-novel':
-            applyVisualNovelStyles();
+            applyFullViewportStyles();
             break;
         case 'custom':
             applyCustomCSS();
@@ -1319,13 +1370,9 @@ function applyDisplayMode() {
     }
     refreshVisualNovel();
 
-    if (s.displayMode !== 'fullscreen') {
-        stopAdjusting();
-    }
-
     isOpacityToggled = false;
 
-    if (s.displayMode !== 'fullscreen') {
+    if (!isFullViewportMode(s.displayMode)) {
         // Clear dragged state so default position kicks in
         holder.removeAttr('data-dragged');
         holder.removeClass('dragged');
@@ -1367,33 +1414,21 @@ function applyWindowStyles() {
     applySpriteTransform();
 }
 
-/** Apply fullscreen mode inline styles from settings */
-function applyFullscreenStyles() {
-    const holder = $('#floating-expression-holder');
+/** Apply the active sprite appearance in either full-viewport layout. */
+function applyFullViewportStyles() {
+    const holder = $('#floating-expression-holder:is(.fe-fullscreen, .fe-visual-novel)');
     if (!holder.length) return;
 
-    const fs = getSettings().fullscreen;
-    const adjusting = $(`#${ADJUST_FRAME_ID}`).length > 0;
-
-    holder.css({
-        opacity: fs.opacity,
-        zIndex: adjusting ? ADJUST_SPRITE_Z_INDEX : fs.zIndex,
-    });
+    const settings = getSettings();
+    const { objectFit, opacity } = getSpriteSettings(settings);
+    holder.css('opacity', opacity);
+    if (settings.displayMode === 'fullscreen') {
+        holder.css('zIndex', settings.fullscreen.zIndex);
+    }
 
     // Manual fit starts from a full-image (contain) base and then applies the
     // user transform on top, so the editor can compute the frame from that box.
-    holder.find('img.fe-sprite').css('object-fit', fs.objectFit === 'manual' ? 'contain' : fs.objectFit);
-    applySpriteTransform();
-}
-
-function applyVisualNovelStyles() {
-    const holder = $('#floating-expression-holder.fe-visual-novel');
-    if (!holder.length) return;
-
-    const { fullscreen, visualNovel } = getSettings();
-    const fit = visualNovel.object_fit ?? fullscreen.objectFit;
-    holder.css('opacity', visualNovel.opacity ?? fullscreen.opacity);
-    holder.find('img.fe-sprite').css('object-fit', fit === 'manual' ? 'contain' : fit);
+    holder.find('img.fe-sprite').css('object-fit', objectFit === 'manual' ? 'contain' : objectFit);
     applySpriteTransform();
 }
 
@@ -1410,16 +1445,12 @@ function applySpriteTransform() {
     if (!holder.length) return;
 
     const s = getSettings();
-    const fs = s.fullscreen;
-    const p = fs.parallax;
-    const novel = s.displayMode === 'visual-novel' ? s.visualNovel : null;
-    const manual = (s.displayMode === 'fullscreen' || novel) && fs.objectFit === 'manual';
-    const placement = manual ? fs.transform : null;
-    const x = novel?.x ?? placement?.x ?? 0;
-    const y = novel?.y ?? placement?.y ?? 0;
-    const rotation = novel?.rotation ?? placement?.rotation ?? 0;
-    const baseScale = novel?.scale ?? placement?.scale ?? 1;
-    const tilt = s.displayMode === 'fullscreen' ? getParallaxTilt() : null;
+    const p = s.fullscreen.parallax;
+    const sprite = getSpriteSettings(s);
+    const manual = isFullViewportMode(s.displayMode) && sprite.objectFit === 'manual';
+    const placement = manual || usesSeparateSprite(s) ? sprite.transform : DEFAULT_SETTINGS.fullscreen.transform;
+    const { x, y, rotation, scale: baseScale } = placement;
+    const tilt = isFullViewportMode(s.displayMode) ? getParallaxTilt() : null;
     const breath = getBreathingOffset();
     const parts = [];
 
@@ -1660,7 +1691,7 @@ function renderCurrentExpression() {
 }
 
 // =============================================================
-//  Fullscreen Manual Transform — On-Screen Editor
+//  Full-viewport manual placement editor
 // =============================================================
 
 function clamp(value, min, max) {
@@ -1704,7 +1735,7 @@ function getTransformCenter(t) {
 
 /** Push the saved transform values into the panel controls. */
 function syncTransformControls() {
-    const t = getSettings().fullscreen.transform;
+    const t = getSpriteSettings().transform;
     $('#fe_fs_scale').val(t.scale);
     $('#fe_fs_offset_x').val(t.x);
     $('#fe_fs_offset_y').val(t.y);
@@ -1713,17 +1744,21 @@ function syncTransformControls() {
 }
 
 function updateTransformLabels() {
-    const t = getSettings().fullscreen.transform;
+    const t = getSpriteSettings().transform;
     $('#fe_fs_scale_value').text(`${t.scale.toFixed(2)}×`);
-    $('#fe_fs_offset_x_value').text(`${Math.round(t.x)}vw`);
-    $('#fe_fs_offset_y_value').text(`${Math.round(t.y)}vh`);
-    $('#fe_fs_rotation_value').text(`${Math.round(t.rotation)}°`);
+    $('#fe_fs_offset_x_value').text(`${Number(t.x.toFixed(1))}vw`);
+    $('#fe_fs_offset_y_value').text(`${Number(t.y.toFixed(1))}vh`);
+    $('#fe_fs_rotation_value').text(`${Number(t.rotation.toFixed(1))}°`);
 }
 
 function startAdjusting() {
     if ($(`#${ADJUST_FRAME_ID}`).length) return;
+    const settings = getSettings();
+    if (!settings.enabled || !isFullViewportMode(settings.displayMode)
+        || getSpriteSettings(settings).objectFit !== 'manual') return;
 
-    const img = $('#floating-expression-holder img.fe-sprite')[0];
+    const holder = $('#floating-expression-holder:not(.fe-hidden)');
+    const img = holder.find('img.fe-sprite').not('.fe-sprite-leaving')[0];
     if (!img || !getContainBox(img)) {
         toastr.warning('No sprite loaded yet. Send a message containing an expression first.');
         return;
@@ -1735,11 +1770,13 @@ function startAdjusting() {
     }
     frame.append('<span class="fe-adjust-handle fe-adjust-rotate" data-handle="rotate"></span>');
     $('body').append(frame);
+    holder.addClass('fe-adjusting');
     bindAdjustFrame(frame);
 
     // The editor measures the transform the sprite would have without the
     // parallax or the breath, so park both until the session is over.
     syncSpriteMotion();
+    applySpriteTransform();
 
     // Own toolbar, pinned above everything: the settings panel can end up
     // underneath the sprite while adjusting, which would hide its buttons.
@@ -1754,7 +1791,6 @@ function startAdjusting() {
     toolbar.find('.fe-adjust-reset').on('click', resetTransform);
     $('body').append(toolbar);
 
-    applyFullscreenStyles();   // raise the sprite above the chat while adjusting
     updateAdjustFrame();
     hideNavPanels();
 
@@ -1768,14 +1804,9 @@ function stopAdjusting() {
 
     frame.remove();
     $(`#${ADJUST_TOOLBAR_ID}`).remove();
+    $('#floating-expression-holder').removeClass('fe-adjusting');
     adjustState = null;
     restoreNavPanels();
-
-    // Restore the configured z-index. Other display modes style themselves in
-    // applyDisplayMode(), which is where this gets called from on a mode switch.
-    if (getSettings().displayMode === 'fullscreen') {
-        applyFullscreenStyles();
-    }
 
     syncSpriteMotion();
 
@@ -1785,8 +1816,8 @@ function stopAdjusting() {
 
 /** Put the transform back to its identity values. */
 function resetTransform() {
-    Object.assign(getSettings().fullscreen.transform, { scale: 1, x: 0, y: 0, rotation: 0 });
-    applyFullscreenStyles();
+    Object.assign(getSpriteSettings().transform, DEFAULT_SETTINGS.fullscreen.transform);
+    applyFullViewportStyles();
     updateAdjustFrame();
     syncTransformControls();
     saveSettings();
@@ -1840,7 +1871,7 @@ function updateAdjustFrame() {
         return;
     }
 
-    const t = getSettings().fullscreen.transform;
+    const t = getSpriteSettings().transform;
     const width = box.width * t.scale;
     const height = box.height * t.scale;
 
@@ -1856,7 +1887,7 @@ function bindAdjustFrame(frame) {
         const handle = $(e.target).data('handle');
         const mode = handle === 'rotate' ? 'rotate' : handle ? 'scale' : 'move';
 
-        const t = getSettings().fullscreen.transform;
+        const t = getSpriteSettings().transform;
         const center = getTransformCenter(t);
         const dist = Math.hypot(e.clientX - center.x, e.clientY - center.y);
         if (mode === 'scale' && dist < 1) return;
@@ -1895,7 +1926,7 @@ function bindAdjustFrame(frame) {
  * the rotation itself does not move.
  */
 function applyAdjustDrag(e) {
-    const t = getSettings().fullscreen.transform;
+    const t = getSpriteSettings().transform;
     const start = adjustState.startTransform;
 
     if (adjustState.mode === 'move') {
@@ -1912,7 +1943,7 @@ function applyAdjustDrag(e) {
         t.rotation = normalizeAngle(start.rotation + angle - adjustState.startAngle);
     }
 
-    applyFullscreenStyles();
+    applyFullViewportStyles();
     updateAdjustFrame();
     syncTransformControls();
     saveSettings();
@@ -2037,6 +2068,7 @@ function onStreamTokenReceived() {
 }
 
 function onChatChanged() {
+    stopAdjusting();
     spriteCache.clear();
     currentExpression = null;
     currentImageSrc = '';

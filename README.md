@@ -12,8 +12,8 @@ A [SillyTavern](https://github.com/SillyTavern/SillyTavern) extension that detec
   - **Fullscreen** — Full-viewport background layer behind or above the chat
   - **Visual Novel** — Full-viewport sprite with SillyTavern's chat fading in over the lower part of the scene
   - **Custom** — User-defined HTML template + CSS with `{{imageSrc}}` and `{{label}}` variables
-- **Manual Placement** — In fullscreen mode, pick the **Manual** image fit to set the sprite's scale, offset and rotation. Adjust it with the settings sliders or drag it directly on screen
-- **Motion Parallax** — In fullscreen mode, slides and tilts the sprite with the device's motion sensors, or with the mouse pointer when there is no sensor to read. Carrying the device to one side pushes the sprite the other way with the inertia of a hanging weight, and every movement glides on for a moment before it settles, before easing back to centre once the device is held still
+- **Manual Placement** — In Fullscreen or Visual Novel mode, pick the **Manual** image fit to adjust the sprite's scale, offset, and rotation with sliders or directly on screen
+- **Motion Parallax** — Fullscreen and Visual Novel share the same device motion or mouse controls. The sprite glides as it moves and eases back to centre when the device is held still
 - **Breathing** — An idle breath for the sprite in Window, Fullscreen and Visual Novel modes
 - **Sensor Permission Prompt** — Asks for the sensor permission through a clickable notification when a chat is opened, so the settings panel does not have to be opened first
 - **Sprite Resolution** — Automatically matches expression labels to character sprite images with exact and prefix-based fuzzy matching
@@ -51,23 +51,29 @@ fade and soften as they scroll past the top edge. Set **Fade length** to 0% for 
 sharp edge.
 
 Under **Appearance and phone layout**, set a separate fade start for narrow
-screens, override the theme's chat tint or blur, or fine-tune the sprite. Empty
-fields follow the active theme and your saved fullscreen appearance. A blank
-**Chat blur** also follows SillyTavern's Fast UI setting. Set **Blur scope** to
+screens or override the theme's chat tint or blur. Empty fields follow the
+active theme. A blank **Chat blur** also follows SillyTavern's Fast UI setting.
+Set **Blur scope** to
 **Background only** to keep the sprite sharp behind the chat tint. By default
 the blur covers both the background and the sprite. **Reset Visual Novel
-settings** restores the default fade, blur scope, and appearance settings.
+settings** restores the default layout and returns to the shared sprite
+settings.
 
-### Manual Placement (Fullscreen)
+### Sprite Placement
 
-1. Set **Display Mode** to Fullscreen and **Image Fit** to **Manual (size / position / rotation)**
+Fullscreen and Visual Novel share image fit, opacity, and placement by default.
+To keep a different composition in Visual Novel, select **Separate Visual
+Novel settings** in **Sprite settings**. Existing custom Visual Novel sprite
+values become a separate profile. Motion parallax applies to both modes.
+
+1. Set **Display Mode** to Fullscreen or Visual Novel and **Image Fit** to **Manual (size / position / rotation)**
 2. Either drag the sliders in the settings panel, or click **Adjust on screen** and work directly on the sprite:
    - drag inside the dashed frame to move it
    - drag a corner handle to scale it
    - drag the round handle above the frame to rotate it
 3. Click **Done** or press **Esc** to finish. SillyTavern's side panels are hidden while adjusting and come back afterwards.
 
-### Motion Parallax (Fullscreen)
+### Motion Parallax
 
 The sprite can slide and lean a little as you move, which reads as a shallow
 3D effect on top of the flat sprite image. The slide carries the movement: the
@@ -76,7 +82,7 @@ small tilt. The movement also has weight, because the sprite is dragged along
 by a spring rather than pinned to the reading — it sets off a touch late,
 coasts on after the device stops, and settles instead of stopping dead.
 
-1. Set **Display Mode** to Fullscreen
+1. Set **Display Mode** to Fullscreen or Visual Novel
 2. Tick **Motion parallax**
 3. Grant the sensor access when the page asks for it. The extension offers it
    as a clickable notification each time a chat is opened, and **Grant access**
