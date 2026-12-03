@@ -137,7 +137,7 @@
 }
 
 /* ---------- Display Mode: Fullscreen ---------- */
-#floating-expression-holder.fe-fullscreen {
+#floating-expression-holder:is(.fe-fullscreen, .fe-visual-novel) {
     top: 0 !important;
     left: 0 !important;
     width: 100vw !important;
@@ -148,8 +148,40 @@
     pointer-events: none;
 }
 
-#floating-expression-holder.fe-fullscreen .fe-drag-grabber {
+#floating-expression-holder:is(.fe-fullscreen, .fe-visual-novel) .fe-drag-grabber {
     display: none;
+}
+
+/* Render the chat surface once, including its tint and blur in the fade.
+   Keep the viewport and its interactive descendants outside the mask. */
+#sheld > #fe-vn-surface {
+    position: absolute;
+    z-index: 0;
+    pointer-events: none;
+    background-color: var(--fe-vn-tint, var(--SmartThemeChatTintColor));
+    -webkit-backdrop-filter: blur(var(--SmartThemeBlurStrength));
+    backdrop-filter: blur(var(--SmartThemeBlurStrength));
+    -webkit-mask-image: linear-gradient(to bottom, transparent var(--fe-vn-fade-start), black var(--fe-vn-fade-end));
+    mask-image: linear-gradient(to bottom, transparent var(--fe-vn-fade-start), black var(--fe-vn-fade-end));
+}
+
+/* An explicit VN override takes precedence over SillyTavern's Fast UI rule. */
+#sheld > #fe-vn-surface[data-fe-vn-blur-override] {
+    -webkit-backdrop-filter: blur(var(--fe-vn-blur)) !important;
+    backdrop-filter: blur(var(--fe-vn-blur)) !important;
+}
+
+#sheld > #chat.fe-vn-chat {
+    margin-top: var(--fe-vn-inset, 0px);
+    overflow-anchor: none;
+    background-color: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+#sheld.fe-vn-keyboard {
+    min-height: min(100px, var(--fe-vn-visible-height));
+    max-height: var(--fe-vn-visible-height);
 }
 
 /* ---------- Fullscreen on-screen transform editor ---------- */
@@ -296,7 +328,7 @@
     }
 
     /* Fullscreen on mobile */
-    #floating-expression-holder.fe-fullscreen {
+    #floating-expression-holder:is(.fe-fullscreen, .fe-visual-novel) {
         top: 0 !important;
         left: 0 !important;
         width: 100vw !important;

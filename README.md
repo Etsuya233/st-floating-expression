@@ -7,13 +7,14 @@ A [SillyTavern](https://github.com/SillyTavern/SillyTavern) extension that detec
 - **Expression Detection** — Supports two detection modes:
   - **Regex Pattern** — Customizable regex with capture group (default: `[expression：label]`)
   - **HTML Tag** — Detects `<expression>label</expression>` style tags
-- **Three Display Modes**
+- **Four Display Modes**
   - **Window** — Draggable floating window with adjustable size, background, opacity, and z-index
   - **Fullscreen** — Full-viewport background layer behind or above the chat
+  - **Visual Novel** — Full-viewport sprite with SillyTavern's chat fading in over the lower part of the scene
   - **Custom** — User-defined HTML template + CSS with `{{imageSrc}}` and `{{label}}` variables
 - **Manual Placement** — In fullscreen mode, pick the **Manual** image fit to set the sprite's scale, offset and rotation. Adjust it with the settings sliders or drag it directly on screen
 - **Motion Parallax** — In fullscreen mode, slides and tilts the sprite with the device's motion sensors, or with the mouse pointer when there is no sensor to read. Carrying the device to one side pushes the sprite the other way with the inertia of a hanging weight, and every movement glides on for a moment before it settles, before easing back to centre once the device is held still
-- **Breathing** — An idle breath for the sprite, in Window and Fullscreen mode: a pace, a swell depth, a lift and how much each breath differs from the last
+- **Breathing** — An idle breath for the sprite in Window, Fullscreen and Visual Novel modes
 - **Sensor Permission Prompt** — Asks for the sensor permission through a clickable notification when a chat is opened, so the settings panel does not have to be opened first
 - **Sprite Resolution** — Automatically matches expression labels to character sprite images with exact and prefix-based fuzzy matching
 - **Crossfade Animation** — Smooth transitions between expression changes
@@ -40,6 +41,19 @@ A [SillyTavern](https://github.com/SillyTavern/SillyTavern) extension that detec
    [expression：joy]
    ```
 4. The matching sprite will appear in the floating container
+
+### Visual Novel
+
+Set **Display Mode** to **Visual Novel**. The scene stays in place while the
+chat surface fades in over it. By default, the fade starts halfway through the
+available chat area and spans 10% of that area. Messages begin below the fade.
+Set **Fade length** to 0% for a sharp edge.
+
+Under **Appearance and phone layout**, set a separate fade start for narrow
+screens, override the theme's chat tint or blur, or fine-tune the sprite. Empty
+fields follow the active theme and your saved fullscreen appearance. A blank
+**Chat blur** also follows SillyTavern's Fast UI setting. **Reset Visual Novel
+settings** restores the default fade and clears these overrides.
 
 ### Manual Placement (Fullscreen)
 
@@ -129,8 +143,8 @@ parallax value back to its default after a confirmation.
 
 ### Breathing
 
-A slow idle motion, available in both Window and Fullscreen mode: the sprite
-swells as it takes a breath, lifts a little on the way in, and settles back.
+In Window, Fullscreen and Visual Novel modes, the sprite swells as it takes a
+breath, lifts a little on the way in, and settles back.
 Nothing about it follows the chat, so it keeps moving while the model is quiet.
 
 1. Tick **Breathing**
