@@ -51,12 +51,16 @@ function preserveScrollAfterResize(chat, originalHeight, wasAtBottom) {
     requestAnimationFrame(() => requestAnimationFrame(() => finishScrollRestore(snapshot)));
 }
 
-function createLayout(chat, sheld, form, holder) {
-    const surface = document.createElement('div');
-    surface.id = 'fe-vn-surface';
-    surface.setAttribute('aria-hidden', 'true');
-    chat.before(surface);
+function insertFadeLayer(id, anchor) {
+    const element = document.createElement('div');
+    element.id = id;
+    element.setAttribute('aria-hidden', 'true');
+    anchor.before(element);
+    return element;
+}
 
+function createLayout(chat, sheld, form, holder) {
+    const surface = insertFadeLayer('fe-vn-surface', chat);
     const state = {
         chat, sheld, form, holder, surface,
         inset: 0,
@@ -120,8 +124,25 @@ function updateKeyboardHeight({ chat, sheld, form }) {
     sheld.classList.add('fe-vn-keyboard');
 }
 
+function positionBackgroundBlur({ sheld, surface, backgroundBlur }) {
+    if (!backgroundBlur) return;
+    const { style } = backgroundBlur.element;
+    // The blur sits next to #sheld, so use its unscaled layout coordinates.
+    style.left = `${sheld.offsetLeft + sheld.clientLeft + surface.offsetLeft}px`;
+    style.top = `${sheld.offsetTop + sheld.clientTop + surface.offsetTop}px`;
+    style.width = surface.style.width;
+    style.height = surface.style.height;
+}
+
+function removeBackgroundBlur(state) {
+    if (!state.backgroundBlur) return;
+    state.backgroundBlur.observer.disconnect();
+    state.backgroundBlur.element.remove();
+    state.backgroundBlur = undefined;
+}
+
 function updateLayout(state, preserveReadingPosition = false) {
-    const { chat, sheld, form, holder, surface, settings } = state;
+    const { chat, sheld, form, holder, surface, settings, backgroundBlur } = state;
     state.onScroll();
     const originalHeight = chat.offsetHeight;
     const wasAtBottom = state.atBottom;
@@ -149,14 +170,22 @@ function updateLayout(state, preserveReadingPosition = false) {
     state.messageFade = Math.min(MAX_MESSAGE_FADE, (state.inset - surfaceFadeStart) / 2);
     chat.style.setProperty('--fe-vn-inset', `${state.inset}px`);
     chat.style.setProperty('--fe-vn-message-fade', `${state.messageFade}px`);
-    surface.style.setProperty('--fe-vn-fade-start', `${surfaceFadeStart}px`);
-    surface.style.setProperty('--fe-vn-fade-end', `${state.inset}px`);
+    const fadeLayers = backgroundBlur ? [surface, backgroundBlur.element] : [surface];
+    for (const layer of fadeLayers) {
+        layer.style.setProperty('--fe-vn-fade-start', `${surfaceFadeStart}px`);
+        layer.style.setProperty('--fe-vn-fade-end', `${state.inset}px`);
+    }
     surface.style.left = `${chat.offsetLeft}px`;
     surface.style.top = `${chat.offsetTop - state.inset}px`;
     surface.style.width = `${chat.offsetWidth}px`;
     surface.style.height = `${chat.offsetHeight + state.inset}px`;
     const chatLayer = Number.parseInt(sheldStyle.zIndex, 10);
-    holder.style.zIndex = String((Number.isFinite(chatLayer) ? chatLayer : 30) - 1);
+    const spriteLayer = (Number.isFinite(chatLayer) ? chatLayer : 30) - 1;
+    holder.style.zIndex = String(spriteLayer);
+    if (backgroundBlur) {
+        backgroundBlur.element.style.zIndex = String(spriteLayer - 1);
+        positionBackgroundBlur(state);
+    }
 
     state.height = chat.clientHeight;
     restoreScroll(chat, state.scrollTop, state.atBottom);
@@ -164,8 +193,7 @@ function updateLayout(state, preserveReadingPosition = false) {
     state.onScroll();
 }
 
-function applySurfaceOverrides(surface, settings) {
-    const { tint_color: color, tint_alpha: alpha, blur } = settings;
+function applyTintOverride(surface, { tint_color: color, tint_alpha: alpha }) {
     if (color || alpha !== null) {
         const channels = color
             ? [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16)).join(' ')
@@ -174,12 +202,36 @@ function applySurfaceOverrides(surface, settings) {
     } else {
         surface.style.removeProperty('--fe-vn-tint');
     }
-    surface.toggleAttribute('data-fe-vn-blur-override', blur !== null);
+}
+
+function applyBlurOverride(element, blur) {
+    element.toggleAttribute('data-fe-vn-blur-override', blur !== null);
     if (blur === null) {
-        surface.style.removeProperty('--fe-vn-blur');
+        element.style.removeProperty('--fe-vn-blur');
     } else {
-        surface.style.setProperty('--fe-vn-blur', `${blur}px`);
+        element.style.setProperty('--fe-vn-blur', `${blur}px`);
     }
+}
+
+function updateBlurScope(state) {
+    const { sheld, surface, settings } = state;
+    const backgroundOnly = settings.blur_scope === 'background';
+    surface.classList.toggle('fe-vn-tint-only', backgroundOnly);
+    applyBlurOverride(surface, backgroundOnly ? null : settings.blur);
+
+    if (!backgroundOnly) {
+        removeBackgroundBlur(state);
+        return;
+    }
+
+    if (!state.backgroundBlur) {
+        const element = insertFadeLayer('fe-vn-background-blur', sheld);
+        // Moving UI can reposition #sheld without resizing it.
+        const observer = new MutationObserver(() => positionBackgroundBlur(state));
+        observer.observe(sheld, { attributes: true, attributeFilter: ['class', 'style'] });
+        state.backgroundBlur = { element, observer };
+    }
+    applyBlurOverride(state.backgroundBlur.element, settings.blur);
 }
 
 /** Keep the native chat node in place and move its viewport below the fade. */
@@ -197,6 +249,7 @@ export function updateVisualNovel(holder, settings) {
         window.visualViewport?.removeEventListener('resize', onResize);
         window.visualViewport?.removeEventListener('scroll', onResize);
         observer.disconnect();
+        removeBackgroundBlur(layout);
         clearKeyboardHeight(sheld);
         chat.style.removeProperty('--fe-vn-inset');
         chat.style.removeProperty('--fe-vn-message-fade');
@@ -215,6 +268,7 @@ export function updateVisualNovel(holder, settings) {
         layout = createLayout(chat, chat.parentElement, form, holder);
     }
     layout.settings = settings;
-    applySurfaceOverrides(layout.surface, settings);
+    applyTintOverride(layout.surface, settings);
+    updateBlurScope(layout);
     updateLayout(layout, true);
 }

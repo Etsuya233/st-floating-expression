@@ -53,8 +53,10 @@ sharp edge.
 Under **Appearance and phone layout**, set a separate fade start for narrow
 screens, override the theme's chat tint or blur, or fine-tune the sprite. Empty
 fields follow the active theme and your saved fullscreen appearance. A blank
-**Chat blur** also follows SillyTavern's Fast UI setting. **Reset Visual Novel
-settings** restores the default fade and clears these overrides.
+**Chat blur** also follows SillyTavern's Fast UI setting. Set **Blur scope** to
+**Background only** to keep the sprite sharp behind the chat tint. By default
+the blur covers both the background and the sprite. **Reset Visual Novel
+settings** restores the default fade, blur scope, and appearance settings.
 
 ### Manual Placement (Fullscreen)
 

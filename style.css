@@ -152,21 +152,27 @@
     display: none;
 }
 
-/* Render the chat surface once, including its tint and blur in the fade.
-   Keep the viewport and its interactive descendants outside the mask. */
-#sheld > #fe-vn-surface {
+/* Tint and wallpaper blur share the same fade geometry when drawn separately. */
+:is(#sheld > #fe-vn-surface, #fe-vn-background-blur) {
     position: absolute;
-    z-index: 0;
     pointer-events: none;
-    background-color: var(--fe-vn-tint, var(--SmartThemeChatTintColor));
-    -webkit-backdrop-filter: blur(var(--SmartThemeBlurStrength));
-    backdrop-filter: blur(var(--SmartThemeBlurStrength));
     -webkit-mask-image: linear-gradient(to bottom, transparent var(--fe-vn-fade-start), black var(--fe-vn-fade-end));
     mask-image: linear-gradient(to bottom, transparent var(--fe-vn-fade-start), black var(--fe-vn-fade-end));
 }
 
+#sheld > #fe-vn-surface {
+    z-index: 0;
+    background-color: var(--fe-vn-tint, var(--SmartThemeChatTintColor));
+}
+
+#sheld > #fe-vn-surface:not(.fe-vn-tint-only),
+#fe-vn-background-blur {
+    -webkit-backdrop-filter: blur(var(--SmartThemeBlurStrength));
+    backdrop-filter: blur(var(--SmartThemeBlurStrength));
+}
+
 /* An explicit VN override takes precedence over SillyTavern's Fast UI rule. */
-#sheld > #fe-vn-surface[data-fe-vn-blur-override] {
+:is(#sheld > #fe-vn-surface, #fe-vn-background-blur)[data-fe-vn-blur-override] {
     -webkit-backdrop-filter: blur(var(--fe-vn-blur)) !important;
     backdrop-filter: blur(var(--fe-vn-blur)) !important;
 }

@@ -117,6 +117,7 @@ const DEFAULT_SETTINGS = {
         tint_color: null,
         tint_alpha: null,
         blur: null,
+        blur_scope: 'scene',
         object_fit: null,
         opacity: null,
         scale: null,
