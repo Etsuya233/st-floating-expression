@@ -2,6 +2,7 @@ const phoneLayout = window.matchMedia('(max-width: 1000px)');
 const BOTTOM_THRESHOLD = 5;
 const MIN_MESSAGE_SPACE = 132;
 const MIN_KEYBOARD_OCCLUSION = 100;
+const MAX_MESSAGE_FADE = 36;
 
 let layout;
 let pendingScrollRestore;
@@ -59,18 +60,21 @@ function createLayout(chat, sheld, form, holder) {
     const state = {
         chat, sheld, form, holder, surface,
         inset: 0,
+        messageFade: 0,
         height: chat.clientHeight,
         atBottom: isAtBottom(chat),
         scrollTop: chat.scrollTop,
     };
 
     state.onScroll = () => {
+        const scrollTop = chat.scrollTop;
+        chat.classList.toggle('fe-vn-message-fade', state.messageFade > 0 && scrollTop > 0.5);
         const atBottom = isAtBottom(chat);
         // Keep the previous reading position through a resize, but honor a
         // native scroll to the bottom that happens before the observer runs.
         if (chat.clientHeight !== state.height && !atBottom) return;
         state.atBottom = atBottom;
-        state.scrollTop = chat.scrollTop;
+        state.scrollTop = scrollTop;
     };
     state.onResize = () => updateLayout(state);
     state.onFocusChange = () => queueMicrotask(() => {
@@ -141,8 +145,11 @@ function updateLayout(state, preserveReadingPosition = false) {
 
     // offsetTop is rounded to a whole pixel, so keep the inset on that same grid.
     state.inset = Math.floor(textStart);
+    const surfaceFadeStart = Math.min(fadeStart, state.inset);
+    state.messageFade = Math.min(MAX_MESSAGE_FADE, (state.inset - surfaceFadeStart) / 2);
     chat.style.setProperty('--fe-vn-inset', `${state.inset}px`);
-    surface.style.setProperty('--fe-vn-fade-start', `${Math.min(fadeStart, state.inset)}px`);
+    chat.style.setProperty('--fe-vn-message-fade', `${state.messageFade}px`);
+    surface.style.setProperty('--fe-vn-fade-start', `${surfaceFadeStart}px`);
     surface.style.setProperty('--fe-vn-fade-end', `${state.inset}px`);
     surface.style.left = `${chat.offsetLeft}px`;
     surface.style.top = `${chat.offsetTop - state.inset}px`;
@@ -192,10 +199,11 @@ export function updateVisualNovel(holder, settings) {
         observer.disconnect();
         clearKeyboardHeight(sheld);
         chat.style.removeProperty('--fe-vn-inset');
+        chat.style.removeProperty('--fe-vn-message-fade');
         surface.remove();
         restoreScroll(chat, layout.scrollTop, layout.atBottom);
         preserveScrollAfterResize(chat, originalHeight, layout.atBottom);
-        chat.classList.remove('fe-vn-chat');
+        chat.classList.remove('fe-vn-chat', 'fe-vn-message-fade');
         layout = undefined;
         return;
     }

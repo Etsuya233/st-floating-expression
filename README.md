@@ -46,8 +46,9 @@ A [SillyTavern](https://github.com/SillyTavern/SillyTavern) extension that detec
 
 Set **Display Mode** to **Visual Novel**. The scene stays in place while the
 chat surface fades in over it. By default, the fade starts halfway through the
-available chat area and spans 10% of that area. Messages begin below the fade.
-Set **Fade length** to 0% for a sharp edge.
+available chat area and spans 10% of that area. Messages begin below the surface
+fade and soften as they scroll past the top edge. Set **Fade length** to 0% for a
+sharp edge.
 
 Under **Appearance and phone layout**, set a separate fade start for narrow
 screens, override the theme's chat tint or blur, or fine-tune the sprite. Empty

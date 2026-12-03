@@ -179,6 +179,18 @@
     backdrop-filter: none;
 }
 
+/* Soften content crossing the scroll edge. The theme's surface stays behind it. */
+#sheld > #chat.fe-vn-chat.fe-vn-message-fade {
+    --fe-vn-message-mask: linear-gradient(to bottom,
+        transparent,
+        rgb(0 0 0 / 0.12) calc(var(--fe-vn-message-fade) * 0.25),
+        rgb(0 0 0 / 0.88) calc(var(--fe-vn-message-fade) * 0.75),
+        black var(--fe-vn-message-fade));
+    -webkit-mask-image: var(--fe-vn-message-mask);
+    mask-image: var(--fe-vn-message-mask);
+    scroll-padding-top: var(--fe-vn-message-fade);
+}
+
 #sheld.fe-vn-keyboard {
     min-height: min(100px, var(--fe-vn-visible-height));
     max-height: var(--fe-vn-visible-height);
