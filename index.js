@@ -316,8 +316,12 @@ function updateVisualNovelReadouts() {
 function refreshVisualNovel() {
     const settings = getSettings();
     const holder = document.getElementById('floating-expression-holder');
-    const active = holder && settings.enabled && settings.displayMode === 'visual-novel';
+    // Recent Chats uses #chat too, even though no conversation is open.
+    const hasChat = !!getContext().chatId;
+    const visualNovel = settings.displayMode === 'visual-novel';
+    const active = holder && settings.enabled && visualNovel && hasChat;
     updateVisualNovel(holder, active ? settings.visualNovel : null);
+    if (visualNovel && !hasChat) hideHolder();
 }
 
 function bindVisualNovelControls() {
@@ -1577,6 +1581,8 @@ function initClickToggle($holder) {
 }
 
 function showHolder() {
+    // A sprite lookup started before closing the chat may finish on the welcome screen.
+    if (getSettings().displayMode === 'visual-novel' && !getContext().chatId) return;
     $('#floating-expression-holder').removeClass('fe-hidden');
     syncSpriteMotion();
 }
@@ -2034,6 +2040,7 @@ function onChatChanged() {
     currentExpression = null;
     currentImageSrc = '';
     isOpacityToggled = false;
+    refreshVisualNovel();
 
     if (!getSettings().enabled) {
         hideHolder();
