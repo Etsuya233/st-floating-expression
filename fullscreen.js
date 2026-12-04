@@ -4,7 +4,7 @@ const MIN_MESSAGE_SPACE = 132;
 const MIN_KEYBOARD_OCCLUSION = 100;
 const MAX_MESSAGE_FADE = 36;
 
-let layout;
+let scene;
 let pendingScrollRestore;
 
 function isAtBottom(chat) {
@@ -27,7 +27,7 @@ function finishScrollRestore(snapshot) {
     const compensatedTop = Math.min(maxTop, Math.max(0, top - (height - originalHeight)));
     if (Math.abs(chat.scrollTop - compensatedTop) <= 1) {
         restoreScroll(chat, top, false);
-        layout?.onScroll();
+        scene?.fade?.onScroll();
     }
 }
 
@@ -51,7 +51,7 @@ function preserveScrollAfterResize(chat, originalHeight, wasAtBottom) {
     requestAnimationFrame(() => requestAnimationFrame(() => finishScrollRestore(snapshot)));
 }
 
-function insertFadeLayer(id, anchor) {
+function insertLayer(id, anchor) {
     const element = document.createElement('div');
     element.id = id;
     element.setAttribute('aria-hidden', 'true');
@@ -59,10 +59,10 @@ function insertFadeLayer(id, anchor) {
     return element;
 }
 
-function createLayout(chat, sheld, form, holder) {
-    const surface = insertFadeLayer('fe-vn-surface', chat);
+function createFadeLayout({ chat, sheld, form, onResize }) {
+    const surface = insertLayer('fe-chat-surface', chat);
     const state = {
-        chat, sheld, form, holder, surface,
+        chat, sheld, form, surface, onResize,
         inset: 0,
         messageFade: 0,
         height: chat.clientHeight,
@@ -80,13 +80,9 @@ function createLayout(chat, sheld, form, holder) {
         state.atBottom = atBottom;
         state.scrollTop = scrollTop;
     };
-    state.onResize = () => updateLayout(state);
     state.onFocusChange = () => queueMicrotask(() => {
-        if (layout === state) state.onResize();
+        if (scene?.fade === state) onResize();
     });
-    state.observer = new ResizeObserver(state.onResize);
-    state.observer.observe(sheld);
-    state.observer.observe(form);
     chat.addEventListener('scroll', state.onScroll, { passive: true });
     sheld.addEventListener('focusin', state.onFocusChange);
     sheld.addEventListener('focusout', state.onFocusChange);
@@ -124,25 +120,13 @@ function updateKeyboardHeight({ chat, sheld, form }) {
     sheld.classList.add('fe-vn-keyboard');
 }
 
-function positionBackgroundBlur({ sheld, surface, backgroundBlur }) {
-    if (!backgroundBlur) return;
-    const { style } = backgroundBlur.element;
-    // The blur sits next to #sheld, so use its unscaled layout coordinates.
-    style.left = `${sheld.offsetLeft + sheld.clientLeft + surface.offsetLeft}px`;
-    style.top = `${sheld.offsetTop + sheld.clientTop + surface.offsetTop}px`;
-    style.width = surface.style.width;
-    style.height = surface.style.height;
+function applyFadeMask(layer, { fadeStart, inset }) {
+    layer.style.setProperty('--fe-vn-fade-start', `${fadeStart}px`);
+    layer.style.setProperty('--fe-vn-fade-end', `${inset}px`);
 }
 
-function removeBackgroundBlur(state) {
-    if (!state.backgroundBlur) return;
-    state.backgroundBlur.observer.disconnect();
-    state.backgroundBlur.element.remove();
-    state.backgroundBlur = undefined;
-}
-
-function updateLayout(state, preserveReadingPosition = false) {
-    const { chat, sheld, form, holder, surface, settings, backgroundBlur } = state;
+function updateFadeLayout(state, preserveReadingPosition = false) {
+    const { chat, sheld, form, surface, settings } = state;
     state.onScroll();
     const originalHeight = chat.offsetHeight;
     const wasAtBottom = state.atBottom;
@@ -166,26 +150,15 @@ function updateLayout(state, preserveReadingPosition = false) {
 
     // offsetTop is rounded to a whole pixel, so keep the inset on that same grid.
     state.inset = Math.floor(textStart);
-    const surfaceFadeStart = Math.min(fadeStart, state.inset);
-    state.messageFade = Math.min(MAX_MESSAGE_FADE, (state.inset - surfaceFadeStart) / 2);
+    state.fadeStart = Math.min(fadeStart, state.inset);
+    state.messageFade = Math.min(MAX_MESSAGE_FADE, (state.inset - state.fadeStart) / 2);
     chat.style.setProperty('--fe-vn-inset', `${state.inset}px`);
     chat.style.setProperty('--fe-vn-message-fade', `${state.messageFade}px`);
-    const fadeLayers = backgroundBlur ? [surface, backgroundBlur.element] : [surface];
-    for (const layer of fadeLayers) {
-        layer.style.setProperty('--fe-vn-fade-start', `${surfaceFadeStart}px`);
-        layer.style.setProperty('--fe-vn-fade-end', `${state.inset}px`);
-    }
+    applyFadeMask(surface, state);
     surface.style.left = `${chat.offsetLeft}px`;
     surface.style.top = `${chat.offsetTop - state.inset}px`;
     surface.style.width = `${chat.offsetWidth}px`;
     surface.style.height = `${chat.offsetHeight + state.inset}px`;
-    const chatLayer = Number.parseInt(sheldStyle.zIndex, 10);
-    const spriteLayer = (Number.isFinite(chatLayer) ? chatLayer : 30) - 1;
-    holder.style.zIndex = String(spriteLayer);
-    if (backgroundBlur) {
-        backgroundBlur.element.style.zIndex = String(spriteLayer - 1);
-        positionBackgroundBlur(state);
-    }
 
     state.height = chat.clientHeight;
     restoreScroll(chat, state.scrollTop, state.atBottom);
@@ -193,82 +166,146 @@ function updateLayout(state, preserveReadingPosition = false) {
     state.onScroll();
 }
 
-function applyTintOverride(surface, { tint_color: color, tint_alpha: alpha }) {
-    if (color || alpha !== null) {
+function applyTintOverride(surface, { tint_color: color = null, tint_alpha: alpha = null } = {}) {
+    const override = !!color || alpha !== null;
+    surface.toggleAttribute('data-fe-chat-tint', override);
+    if (override) {
         const channels = color
             ? [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16)).join(' ')
             : 'r g b';
-        surface.style.setProperty('--fe-vn-tint', `rgb(from var(--SmartThemeChatTintColor) ${channels} / ${alpha ?? 'alpha'})`);
+        surface.style.setProperty('--fe-chat-tint', `rgb(from var(--SmartThemeChatTintColor) ${channels} / ${alpha ?? 'alpha'})`);
     } else {
-        surface.style.removeProperty('--fe-vn-tint');
+        surface.style.removeProperty('--fe-chat-tint');
     }
 }
 
 function applyBlurOverride(element, blur) {
-    element.toggleAttribute('data-fe-vn-blur-override', blur !== null);
+    element.toggleAttribute('data-fe-chat-blur', blur !== null);
     if (blur === null) {
-        element.style.removeProperty('--fe-vn-blur');
+        element.style.removeProperty('--fe-chat-blur');
     } else {
-        element.style.setProperty('--fe-vn-blur', `${blur}px`);
+        element.style.setProperty('--fe-chat-blur', `${blur}px`);
     }
 }
 
-function updateBlurScope(state) {
-    const { sheld, surface, settings } = state;
-    const backgroundOnly = settings.blur_scope === 'background';
-    surface.classList.toggle('fe-vn-tint-only', backgroundOnly);
-    applyBlurOverride(surface, backgroundOnly ? null : settings.blur);
-
-    if (!backgroundOnly) {
-        removeBackgroundBlur(state);
-        return;
-    }
-
-    if (!state.backgroundBlur) {
-        const element = insertFadeLayer('fe-vn-background-blur', sheld);
-        // Moving UI can reposition #sheld without resizing it.
-        const observer = new MutationObserver(() => positionBackgroundBlur(state));
-        observer.observe(sheld, { attributes: true, attributeFilter: ['class', 'style'] });
-        state.backgroundBlur = { element, observer };
-    }
-    applyBlurOverride(state.backgroundBlur.element, settings.blur);
+function removeFadeLayout(state) {
+    const { fade } = state;
+    if (!fade) return;
+    const { chat, sheld, surface, onScroll, onResize, onFocusChange } = fade;
+    onScroll();
+    const originalHeight = chat.offsetHeight;
+    chat.removeEventListener('scroll', onScroll);
+    sheld.removeEventListener('focusin', onFocusChange);
+    sheld.removeEventListener('focusout', onFocusChange);
+    document.removeEventListener('visibilitychange', onResize);
+    phoneLayout.removeEventListener('change', onResize);
+    window.visualViewport?.removeEventListener('resize', onResize);
+    window.visualViewport?.removeEventListener('scroll', onResize);
+    clearKeyboardHeight(sheld);
+    chat.classList.remove('fe-vn-chat', 'fe-vn-message-fade');
+    chat.style.removeProperty('--fe-vn-inset');
+    chat.style.removeProperty('--fe-vn-message-fade');
+    surface.remove();
+    restoreScroll(chat, fade.scrollTop, fade.atBottom);
+    preserveScrollAfterResize(chat, originalHeight, fade.atBottom);
+    state.fade = undefined;
 }
 
-/** Keep the native chat node in place and move its viewport below the fade. */
-export function updateVisualNovel(holder, settings) {
+function updateLayers({ holder, sheld, chat, fade, backgroundBlur }) {
+    const chatLayer = Number.parseInt(getComputedStyle(sheld).zIndex, 10);
+    const spriteLayer = (Number.isFinite(chatLayer) ? chatLayer : 30) - 1;
+    holder.style.setProperty('--fe-sprite-z-index', String(spriteLayer));
+    if (!backgroundBlur) return;
+
+    const surface = fade?.surface ?? chat;
+    const { style } = backgroundBlur;
+    // The blur sits next to #sheld, so use its unscaled layout coordinates.
+    style.left = `${sheld.offsetLeft + sheld.clientLeft + surface.offsetLeft}px`;
+    style.top = `${sheld.offsetTop + sheld.clientTop + surface.offsetTop}px`;
+    style.width = `${surface.offsetWidth}px`;
+    style.height = `${surface.offsetHeight}px`;
+    style.borderRadius = fade ? '' : getComputedStyle(chat).borderRadius;
+    style.zIndex = String(spriteLayer - 1);
+    backgroundBlur.classList.toggle('fe-chat-fade', !!fade);
+    if (fade) applyFadeMask(backgroundBlur, fade);
+}
+
+function createScene(holder, chat, form) {
+    const sheld = chat.parentElement;
+    const state = { holder, sheld, chat, form };
+    state.onResize = () => {
+        if (scene !== state) return;
+        if (state.fade) updateFadeLayout(state.fade);
+        updateLayers(state);
+    };
+    state.resizeObserver = new ResizeObserver(state.onResize);
+    state.resizeObserver.observe(sheld);
+    state.resizeObserver.observe(form);
+    // Moving UI can reposition #sheld or change its layer without resizing it.
+    state.positionObserver = new MutationObserver(() => updateLayers(state));
+    state.positionObserver.observe(sheld, { attributes: true, attributeFilter: ['class', 'style'] });
+    window.addEventListener('resize', state.onResize);
+    return state;
+}
+
+function removeScene() {
+    if (!scene) return;
+    const { holder, sheld, chat, resizeObserver, positionObserver, onResize, backgroundBlur } = scene;
+    resizeObserver.disconnect();
+    positionObserver.disconnect();
+    window.removeEventListener('resize', onResize);
+    removeFadeLayout(scene);
+    backgroundBlur?.remove();
+    sheld.removeAttribute('data-fe-chat-blur-scope');
+    applyTintOverride(chat);
+    applyBlurOverride(chat, null);
+    holder.style.removeProperty('--fe-sprite-z-index');
+    scene = undefined;
+}
+
+/** Keep the native chat node and optionally inset its viewport below the fade. */
+export function updateFullscreen(holder, settings, fadeEnabled) {
     if (!settings) {
-        if (!layout) return;
-        const { chat, sheld, surface, observer, onScroll, onResize, onFocusChange } = layout;
-        onScroll();
-        const originalHeight = chat.offsetHeight;
-        chat.removeEventListener('scroll', onScroll);
-        sheld.removeEventListener('focusin', onFocusChange);
-        sheld.removeEventListener('focusout', onFocusChange);
-        document.removeEventListener('visibilitychange', onResize);
-        phoneLayout.removeEventListener('change', onResize);
-        window.visualViewport?.removeEventListener('resize', onResize);
-        window.visualViewport?.removeEventListener('scroll', onResize);
-        observer.disconnect();
-        removeBackgroundBlur(layout);
-        clearKeyboardHeight(sheld);
-        chat.style.removeProperty('--fe-vn-inset');
-        chat.style.removeProperty('--fe-vn-message-fade');
-        surface.remove();
-        restoreScroll(chat, layout.scrollTop, layout.atBottom);
-        preserveScrollAfterResize(chat, originalHeight, layout.atBottom);
-        chat.classList.remove('fe-vn-chat', 'fe-vn-message-fade');
-        layout = undefined;
+        removeScene();
         return;
     }
 
-    if (!layout) {
+    if (!scene) {
         const chat = document.querySelector('#sheld > #chat');
         const form = document.querySelector('#sheld > #form_sheld');
         if (!chat || !form) return;
-        layout = createLayout(chat, chat.parentElement, form, holder);
+        scene = createScene(holder, chat, form);
     }
-    layout.settings = settings;
-    applyTintOverride(layout.surface, settings);
-    updateBlurScope(layout);
-    updateLayout(layout, true);
+
+    const { sheld, chat, resizeObserver } = scene;
+    if (fadeEnabled) {
+        scene.fade ??= createFadeLayout(scene);
+        scene.fade.settings = settings;
+    } else {
+        removeFadeLayout(scene);
+    }
+
+    const scope = settings.blur_scope ?? 'scene';
+    sheld.dataset.feChatBlurScope = scope;
+    const nativeBlur = !fadeEnabled && scope === 'background';
+    if (nativeBlur) resizeObserver.observe(chat);
+    else resizeObserver.unobserve(chat);
+
+    applyTintOverride(chat, fadeEnabled ? undefined : settings);
+    applyBlurOverride(chat, !fadeEnabled && scope === 'scene' ? settings.blur : null);
+    if (scene.fade) {
+        applyTintOverride(scene.fade.surface, settings);
+        applyBlurOverride(scene.fade.surface, scope === 'scene' ? settings.blur : null);
+    }
+
+    if (scope === 'background') {
+        scene.backgroundBlur ??= insertLayer('fe-chat-background-blur', sheld);
+        applyBlurOverride(scene.backgroundBlur, settings.blur);
+    } else {
+        scene.backgroundBlur?.remove();
+        scene.backgroundBlur = undefined;
+    }
+
+    if (scene.fade) updateFadeLayout(scene.fade, true);
+    updateLayers(scene);
 }

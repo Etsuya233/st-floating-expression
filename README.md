@@ -7,14 +7,13 @@ A [SillyTavern](https://github.com/SillyTavern/SillyTavern) extension that detec
 - **Expression Detection** — Supports two detection modes:
   - **Regex Pattern** — Customizable regex with capture group (default: `[expression：label]`)
   - **HTML Tag** — Detects `<expression>label</expression>` style tags
-- **Four Display Modes**
+- **Three Display Modes**
   - **Window** — Draggable floating window with adjustable size, background, opacity, and z-index
-  - **Fullscreen** — Full-viewport background layer behind or above the chat
-  - **Visual Novel** — Full-viewport sprite with SillyTavern's chat fading in over the lower part of the scene
+  - **Fullscreen** — Full-viewport sprite behind the chat, with an optional visual novel fade
   - **Custom** — User-defined HTML template + CSS with `{{imageSrc}}` and `{{label}}` variables
-- **Manual Placement** — In Fullscreen or Visual Novel mode, pick the **Manual** image fit to adjust the sprite's scale, offset, and rotation with sliders or directly on screen
-- **Motion Parallax** — Fullscreen and Visual Novel share the same device motion or mouse controls. The sprite glides as it moves and eases back to centre when the device is held still
-- **Breathing** — An idle breath for the sprite in Window, Fullscreen and Visual Novel modes
+- **Manual Placement** — In Fullscreen mode, pick the **Manual** image fit to adjust the sprite's scale, offset, and rotation with sliders or directly on screen
+- **Motion Parallax** — Fullscreen supports device motion and mouse controls. The sprite glides as it moves and eases back to centre when the device is held still
+- **Breathing** — An idle breath for the sprite in Window and Fullscreen modes
 - **Sensor Permission Prompt** — Asks for the sensor permission through a clickable notification when a chat is opened, so the settings panel does not have to be opened first
 - **Sprite Resolution** — Automatically matches expression labels to character sprite images with exact and prefix-based fuzzy matching
 - **Crossfade Animation** — Smooth transitions between expression changes
@@ -42,31 +41,29 @@ A [SillyTavern](https://github.com/SillyTavern/SillyTavern) extension that detec
    ```
 4. The matching sprite will appear in the floating container
 
-### Visual Novel
+### Fullscreen Chat Appearance
 
-Set **Display Mode** to **Visual Novel**. The scene stays in place while the
-chat surface fades in over it. By default, the fade starts halfway through the
-available chat area and spans 10% of that area. Messages begin below the surface
-fade and soften as they scroll past the top edge. Set **Fade length** to 0% for a
-sharp edge.
+Set **Display Mode** to **Fullscreen**. The sprite sits behind the native chat.
+Enable **Chat fade (Visual Novel)** to have the chat surface fade in over the
+scene. The fade starts halfway through the available chat area by default and
+spans 10% of that area. On phones you can set a separate starting point.
+Messages begin below the fade and soften as they scroll past the top edge.
+Set **Fade length** to 0% for a sharp edge at the chosen starting point.
 
-Under **Appearance and phone layout**, set a separate fade start for narrow
-screens or override the theme's chat tint or blur. Empty fields follow the
-active theme. A blank **Chat blur** also follows SillyTavern's Fast UI setting.
-Set **Blur scope** to
-**Background only** to keep the sprite sharp behind the chat tint. By default
-the blur covers both the background and the sprite. **Reset Visual Novel
-settings** restores the default layout and returns to the shared sprite
-settings.
+Both layouts offer chat tint and blur settings. Blank fields follow the active
+theme, and a blank **Chat blur** also follows SillyTavern's Fast UI setting.
+**Background and sprite** blurs the scene behind messages. **Background only**
+keeps the sprite sharp. **None** turns off blur behind the messages and composer
+while preserving the chat tint and the theme's blur elsewhere.
 
 ### Sprite Placement
 
-Fullscreen and Visual Novel share image fit, opacity, and placement by default.
-To keep a different composition in Visual Novel, select **Separate Visual
-Novel settings** in **Sprite settings**. Existing custom Visual Novel sprite
-values become a separate profile. Motion parallax applies to both modes.
+The two chat layouts share image fit, opacity and placement by default.
+With chat fade enabled, select **Use separate settings with chat fade** under
+**Sprite settings** to keep a different composition for the faded layout.
+Motion parallax is shared.
 
-1. Set **Display Mode** to Fullscreen or Visual Novel and **Image Fit** to **Manual (size / position / rotation)**
+1. Set **Display Mode** to **Fullscreen** and **Image Fit** to **Manual (size / position / rotation)**
 2. Either drag the sliders in the settings panel, or click **Adjust on screen** and work directly on the sprite:
    - drag inside the dashed frame to move it
    - drag a corner handle to scale it
@@ -82,7 +79,7 @@ small tilt. The movement also has weight, because the sprite is dragged along
 by a spring rather than pinned to the reading — it sets off a touch late,
 coasts on after the device stops, and settles instead of stopping dead.
 
-1. Set **Display Mode** to Fullscreen or Visual Novel
+1. Set **Display Mode** to **Fullscreen**
 2. Tick **Motion parallax**
 3. Grant the sensor access when the page asks for it. The extension offers it
    as a clickable notification each time a chat is opened, and **Grant access**
@@ -152,7 +149,7 @@ parallax value back to its default after a confirmation.
 
 ### Breathing
 
-In Window, Fullscreen and Visual Novel modes, the sprite swells as it takes a
+In Window and Fullscreen modes, the sprite swells as it takes a
 breath, lifts a little on the way in, and settles back.
 Nothing about it follows the chat, so it keeps moving while the model is quiet.
 

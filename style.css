@@ -137,7 +137,8 @@
 }
 
 /* ---------- Display Mode: Fullscreen ---------- */
-#floating-expression-holder:is(.fe-fullscreen, .fe-visual-novel) {
+#floating-expression-holder.fe-fullscreen {
+    z-index: var(--fe-sprite-z-index, 0);
     top: 0 !important;
     left: 0 !important;
     width: 100vw !important;
@@ -148,41 +149,55 @@
     pointer-events: none;
 }
 
-#floating-expression-holder:is(.fe-fullscreen, .fe-visual-novel) .fe-drag-grabber {
+#floating-expression-holder.fe-fullscreen .fe-drag-grabber {
     display: none;
 }
 
-/* Tint and wallpaper blur share the same fade geometry when drawn separately. */
-:is(#sheld > #fe-vn-surface, #fe-vn-background-blur) {
+#sheld > #fe-chat-surface,
+#fe-chat-background-blur {
     position: absolute;
     pointer-events: none;
+}
+
+#sheld > #fe-chat-surface,
+#fe-chat-background-blur.fe-chat-fade {
     -webkit-mask-image: linear-gradient(to bottom, transparent var(--fe-vn-fade-start), black var(--fe-vn-fade-end));
     mask-image: linear-gradient(to bottom, transparent var(--fe-vn-fade-start), black var(--fe-vn-fade-end));
 }
 
-#sheld > #fe-vn-surface {
+#sheld > #fe-chat-surface {
     z-index: 0;
-    background-color: var(--fe-vn-tint, var(--SmartThemeChatTintColor));
+    background-color: var(--fe-chat-tint, var(--SmartThemeChatTintColor));
 }
 
-#sheld > #fe-vn-surface:not(.fe-vn-tint-only),
-#fe-vn-background-blur {
+#sheld[data-fe-chat-blur-scope="scene"] > #fe-chat-surface,
+#fe-chat-background-blur {
     -webkit-backdrop-filter: blur(var(--SmartThemeBlurStrength));
     backdrop-filter: blur(var(--SmartThemeBlurStrength));
 }
 
-/* An explicit VN override takes precedence over SillyTavern's Fast UI rule. */
-:is(#sheld > #fe-vn-surface, #fe-vn-background-blur)[data-fe-vn-blur-override] {
-    -webkit-backdrop-filter: blur(var(--fe-vn-blur)) !important;
-    backdrop-filter: blur(var(--fe-vn-blur)) !important;
+/* Explicit blur overrides the theme and SillyTavern's Fast UI rule. */
+:is(#sheld > #chat, #sheld > #fe-chat-surface, #fe-chat-background-blur)[data-fe-chat-blur] {
+    -webkit-backdrop-filter: blur(var(--fe-chat-blur)) !important;
+    backdrop-filter: blur(var(--fe-chat-blur)) !important;
+}
+
+#sheld[data-fe-chat-blur-scope="background"] > #chat,
+#sheld[data-fe-chat-blur-scope="none"] > #chat,
+#sheld[data-fe-chat-blur-scope="none"] > #form_sheld #send_form,
+#sheld > #chat.fe-vn-chat {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+#sheld > #chat[data-fe-chat-tint] {
+    background-color: var(--fe-chat-tint);
 }
 
 #sheld > #chat.fe-vn-chat {
     margin-top: var(--fe-vn-inset, 0px);
     overflow-anchor: none;
     background-color: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
 }
 
 /* Soften content crossing the scroll edge. The theme's surface stays behind it. */
@@ -350,7 +365,7 @@
     }
 
     /* Fullscreen on mobile */
-    #floating-expression-holder:is(.fe-fullscreen, .fe-visual-novel) {
+    #floating-expression-holder.fe-fullscreen {
         top: 0 !important;
         left: 0 !important;
         width: 100vw !important;

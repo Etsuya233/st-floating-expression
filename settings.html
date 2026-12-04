@@ -86,8 +86,7 @@
                 <label for="fe_display_mode">Display Mode</label>
                 <select id="fe_display_mode" class="flex1 margin0">
                     <option value="window">Window</option>
-                    <option value="fullscreen">Fullscreen Background</option>
-                    <option value="visual-novel">Visual Novel</option>
+                    <option value="fullscreen">Fullscreen</option>
                     <option value="custom">Custom HTML / CSS</option>
                 </select>
             </div>
@@ -102,7 +101,7 @@
                 </label>
                 <small>
                     Gives the sprite an idle breath: it swells and lifts a little, then
-                    settles back. Applies in Window, Fullscreen and Visual Novel modes.
+                    settles back. Applies in Window and Fullscreen modes.
                 </small>
                 <div id="fe_breathing_status" class="fe-status">Off.</div>
             </div>
@@ -215,13 +214,69 @@
                 </div>
             </div>
 
-            <!-- ─── Full-viewport Sprite Settings ─── -->
+            <!-- ─── Fullscreen Settings ─── -->
             <div id="fe_fullscreen_settings">
-                <div id="fe_vn_sprite_mode_setting" class="fe-setting-group">
-                    <label for="fe_vn_sprite_mode">Sprite settings</label>
-                    <select id="fe_vn_sprite_mode" class="flex1 margin0">
-                        <option value="shared">Share with Fullscreen</option>
-                        <option value="separate">Separate Visual Novel settings</option>
+                <details class="fe-advanced" open>
+                    <summary>Chat appearance</summary>
+                    <label class="checkbox_label" for="fe_chat_fade_enabled">
+                        <input id="fe_chat_fade_enabled" type="checkbox" />
+                        <span>Chat fade (Visual Novel)</span>
+                    </label>
+                    <div id="fe_chat_fade_settings">
+                        <div class="fe-setting-group">
+                            <label class="fe-range-header" for="fe_chat_start">
+                                <span>Chat fade start</span>
+                                <output id="fe_chat_start_value" for="fe_chat_start">50%</output>
+                            </label>
+                            <input id="fe_chat_start" type="range" min="0" max="100" step="1" value="50" />
+                        </div>
+                        <div class="fe-setting-group">
+                            <label class="fe-range-header" for="fe_chat_fade">
+                                <span>Fade length</span>
+                                <output id="fe_chat_fade_value" for="fe_chat_fade">10%</output>
+                            </label>
+                            <small>Messages soften as they scroll past the top edge. Set the fade length to 0% for a sharp edge.</small>
+                            <input id="fe_chat_fade" type="range" min="0" max="100" step="1" value="10" />
+                        </div>
+
+                        <div class="fe-setting-group">
+                            <label for="fe_chat_phone_start">Chat fade start on phones (%)</label>
+                            <input id="fe_chat_phone_start" type="number" class="text_pole" min="0" max="100" step="1" placeholder="Use chat fade start" />
+                        </div>
+                    </div>
+                    <div class="fe-setting-group">
+                        <label for="fe_chat_tint_color">Chat tint color</label>
+                        <input id="fe_chat_tint_color" type="text" class="text_pole" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="Theme color, or e.g. #472F47" />
+                    </div>
+                    <div class="fe-setting-group">
+                        <label for="fe_chat_tint_alpha">Chat tint opacity</label>
+                        <input id="fe_chat_tint_alpha" type="number" class="text_pole" min="0" max="1" step="0.01" placeholder="Theme opacity" />
+                    </div>
+                    <div class="fe-setting-group">
+                        <label for="fe_chat_blur">Chat blur (px)</label>
+                        <input id="fe_chat_blur" type="number" class="text_pole" min="0" max="50" step="1" placeholder="Theme blur" />
+                    </div>
+                    <div class="fe-setting-group">
+                        <label for="fe_chat_blur_scope">Blur scope</label>
+                        <select id="fe_chat_blur_scope" class="flex1 margin0">
+                            <option value="scene">Background and sprite</option>
+                            <option value="background">Background only</option>
+                            <option value="none">None</option>
+                        </select>
+                    </div>
+                    <div class="fe-setting-group">
+                        <button id="fe_chat_reset" type="button" class="menu_button menu_button_icon">
+                            <i class="fa-solid fa-rotate-left"></i>
+                            <span>Reset chat appearance</span>
+                        </button>
+                    </div>
+                </details>
+
+                <div id="fe_chat_sprite_mode_setting" class="fe-setting-group">
+                    <label for="fe_chat_sprite_mode">Sprite settings</label>
+                    <select id="fe_chat_sprite_mode" class="flex1 margin0">
+                        <option value="shared">Use shared settings</option>
+                        <option value="separate">Use separate settings with chat fade</option>
                     </select>
                     <small>Controls image fit, opacity and placement. Motion parallax is shared.</small>
                 </div>
@@ -502,65 +557,6 @@
                 <div class="fe-setting-group">
                     <label for="fe_fs_opacity">Opacity</label>
                     <input id="fe_fs_opacity" type="number" class="text_pole" min="0" max="1" step="0.01" value="0.15" />
-                </div>
-
-                <div id="fe_fs_z_index_setting" class="fe-setting-group">
-                    <label for="fe_fs_z_index">Z-Index</label>
-                    <small>Set to <tt>0</tt> to render behind chat, or higher to overlay.</small>
-                    <input id="fe_fs_z_index" type="number" class="text_pole" min="-1" max="99999" value="0" />
-                </div>
-            </div>
-
-            <!-- ─── Visual Novel Settings ─── -->
-            <div id="fe_vn_settings">
-                <div class="fe-setting-group">
-                    <label class="fe-range-header" for="fe_vn_start">
-                        <span>Chat fade start</span>
-                        <output id="fe_vn_start_value" for="fe_vn_start">50%</output>
-                    </label>
-                    <input id="fe_vn_start" type="range" min="0" max="100" step="1" value="50" />
-                </div>
-                <div class="fe-setting-group">
-                    <label class="fe-range-header" for="fe_vn_fade">
-                        <span>Fade length</span>
-                        <output id="fe_vn_fade_value" for="fe_vn_fade">10%</output>
-                    </label>
-                    <small>Messages soften as they scroll past the top edge. Set the fade length to 0% for a sharp edge.</small>
-                    <input id="fe_vn_fade" type="range" min="0" max="100" step="1" value="10" />
-                </div>
-
-                <details class="fe-advanced">
-                    <summary>Appearance and phone layout</summary>
-                    <div class="fe-setting-group">
-                        <label for="fe_vn_phone_start">Chat fade start on phones (%)</label>
-                        <input id="fe_vn_phone_start" type="number" class="text_pole" min="0" max="100" step="1" placeholder="Use chat fade start" />
-                    </div>
-                    <div class="fe-setting-group">
-                        <label for="fe_vn_tint_color">Chat tint color</label>
-                        <input id="fe_vn_tint_color" type="text" class="text_pole" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="Theme color, or e.g. #472F47" />
-                    </div>
-                    <div class="fe-setting-group">
-                        <label for="fe_vn_tint_alpha">Chat tint opacity</label>
-                        <input id="fe_vn_tint_alpha" type="number" class="text_pole" min="0" max="1" step="0.01" placeholder="Theme opacity" />
-                    </div>
-                    <div class="fe-setting-group">
-                        <label for="fe_vn_blur">Chat blur (px)</label>
-                        <input id="fe_vn_blur" type="number" class="text_pole" min="0" max="50" step="1" placeholder="Theme blur" />
-                    </div>
-                    <div class="fe-setting-group">
-                        <label for="fe_vn_blur_scope">Blur scope</label>
-                        <select id="fe_vn_blur_scope" class="flex1 margin0">
-                            <option value="scene">Background and sprite</option>
-                            <option value="background">Background only</option>
-                        </select>
-                    </div>
-                </details>
-
-                <div class="fe-setting-group">
-                    <button id="fe_vn_reset" type="button" class="menu_button menu_button_icon">
-                        <i class="fa-solid fa-arrow-rotate-left"></i>
-                        <span>Reset Visual Novel settings</span>
-                    </button>
                 </div>
             </div>
 
