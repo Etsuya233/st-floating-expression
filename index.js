@@ -6,7 +6,9 @@
 // floating container.
 // ==============================================================
 
-import { eventSource, event_types, getRequestHeaders, saveSettingsDebounced } from '../../../../script.js';
+import {
+    eventSource, event_types, extension_prompt_types, getRequestHeaders, saveSettingsDebounced, setExtensionPrompt,
+} from '../../../../script.js';
 import { getContext, extension_settings } from '../../../extensions.js';
 import { getCharaFilename } from '../../../utils.js';
 import { Popup } from '../../../popup.js';
@@ -26,6 +28,7 @@ import {
     stopParallax,
 } from './parallax.js';
 import { updateFullscreen } from './fullscreen.js';
+import { DEFAULT_SCENE_RULE, initSceneBackground } from './scene-background.js';
 
 // ── Constants ────────────────────────────────────────────────
 const EXTENSION_NAME = 'st-floating-expression';
@@ -50,6 +53,11 @@ const DEFAULT_SETTINGS = {
 
     // Display mode: 'window' | 'fullscreen' | 'custom'
     displayMode: 'window',
+
+    sceneBackground: {
+        enabled: false,
+        rule: DEFAULT_SCENE_RULE,
+    },
 
     // The sprite swells as it breathes in, lifts with the swell and settles back.
     breathing: {
@@ -167,6 +175,7 @@ let currentExpression = null;
 let currentImageSrc = '';
 let isOpacityToggled = false;
 let streamDebounceTimer = null;
+let sceneBackground = null;
 
 /** Active pointer drag on the on-screen editor, or null when idle. */
 let adjustState = null;
@@ -543,6 +552,7 @@ function bindSettingsListeners() {
     $('#fe_enabled').on('change', function () {
         getSettings().enabled = !!$(this).prop('checked');
         refreshFullscreen();
+        sceneBackground?.onSettingsChanged();
         saveSettings();
         if (getSettings().enabled) {
             detectAndRenderFromLastMessage();
@@ -618,6 +628,7 @@ function bindSettingsListeners() {
         syncSpriteControls();
         syncFullscreenChatControls();
         applyDisplayMode();
+        sceneBackground?.onSettingsChanged();
         if (getContext().chatId) promptForMotionAccess();
         saveSettings();
     });
@@ -2285,6 +2296,15 @@ jQuery(async () => {
 
     // 4. Create holder
     ensureHolder();
+    sceneBackground = initSceneBackground({
+        getSettings,
+        saveSettings,
+        getContext,
+        getRequestHeaders,
+        setPrompt: (value, filter = null) => {
+            setExtensionPrompt(`${EXTENSION_NAME}-scene`, value, extension_prompt_types.IN_CHAT, 0, false, undefined, filter);
+        },
+    });
 
     // 5. Bind events
     eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
@@ -2292,6 +2312,19 @@ jQuery(async () => {
     eventSource.on(event_types.MESSAGE_SWIPED, onMessageSwiped);
     eventSource.on(event_types.CHAT_CHANGED, onChatChanged);
     eventSource.on(event_types.STREAM_TOKEN_RECEIVED, onStreamTokenReceived);
+    eventSource.on(event_types.CHAT_CHANGED, sceneBackground.onChatChanged);
+    eventSource.on(event_types.MESSAGE_RECEIVED, sceneBackground.onMessageReceived);
+    eventSource.on(event_types.MESSAGE_UPDATED, sceneBackground.onMessageChanged);
+    eventSource.on(event_types.MESSAGE_SWIPED, sceneBackground.onMessageChanged);
+    eventSource.on(event_types.MESSAGE_DELETED, sceneBackground.applyHistory);
+    eventSource.on(event_types.STREAM_TOKEN_RECEIVED, sceneBackground.onStreamToken);
+    eventSource.on(event_types.GENERATION_STOPPED, sceneBackground.onGenerationStopped);
+    eventSource.on(event_types.GENERATION_STARTED, sceneBackground.beforeGeneration);
+    if (event_types.GENERATION_AFTER_COMMANDS) {
+        eventSource.on(event_types.GENERATION_AFTER_COMMANDS, sceneBackground.onGeneration);
+    } else {
+        eventSource.on(event_types.GENERATION_STARTED, sceneBackground.onGeneration);
+    }
     eventSource.on(event_types.CHARACTER_EDITED, () => {
         spriteCache.clear();
         detectAndRenderFromLastMessage();

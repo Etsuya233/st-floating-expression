@@ -34,6 +34,47 @@
     margin: 0 4px 0 0 !important;
 }
 
+/* Settings tabs */
+.floating-expression-settings .fe-settings-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.18));
+}
+
+.floating-expression-settings .fe-settings-tabs > button {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 4px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.85em;
+    cursor: pointer;
+}
+
+.floating-expression-settings .fe-settings-tabs > button:hover {
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 6%, transparent);
+}
+
+.floating-expression-settings .fe-settings-tabs > button[aria-selected="true"] {
+    border-bottom-color: var(--SmartThemeQuoteColor, #e0b64f);
+    font-weight: 600;
+}
+
+.floating-expression-settings .fe-settings-tabs > button:focus-visible,
+.floating-expression-settings .fe-scene-thumbnail:focus-visible {
+    outline: 2px solid var(--SmartThemeQuoteColor, #e0b64f);
+    outline-offset: 1px;
+}
+
+.floating-expression-settings [role="tabpanel"][hidden],
+.floating-expression-settings #fe_scene_panel [hidden] {
+    display: none !important;
+}
+
 /* Mode switch */
 .floating-expression-settings .fe-mode-block {
     margin: 0 0 10px;
@@ -185,6 +226,71 @@
     flex-direction: column;
     gap: 8px;
     min-width: 0;
+}
+
+/* Scene assets and rule feedback */
+.floating-expression-settings .fe-scene-card-body {
+    margin-top: 0;
+}
+
+.floating-expression-settings .fe-scene-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr));
+    gap: 8px;
+    max-height: min(36vh, 320px);
+    padding: 3px;
+    overflow: auto;
+}
+
+.floating-expression-settings .fe-scene-gallery:empty,
+.floating-expression-settings .fe-scene-feedback:empty,
+.floating-expression-settings #fe_scene_example[readonly] + #fe_scene_example_help,
+.floating-expression-settings #fe_scene_test_result:empty {
+    display: none;
+}
+
+.floating-expression-settings .fe-scene-thumbnail {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 4px;
+    border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.18));
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 4%, transparent);
+    color: inherit;
+    font: inherit;
+    font-size: 0.77em;
+    text-align: start;
+    cursor: pointer;
+}
+
+.floating-expression-settings .fe-scene-thumbnail:disabled {
+    cursor: default;
+}
+
+.floating-expression-settings .fe-scene-thumbnail:is(:enabled:hover, [aria-pressed="true"]) {
+    border-color: var(--SmartThemeQuoteColor, #e0b64f);
+}
+
+.floating-expression-settings .fe-scene-thumbnail > img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 3px;
+}
+
+.floating-expression-settings .fe-scene-thumbnail > span,
+.floating-expression-settings .fe-scene-feedback,
+.floating-expression-settings :is(#fe_scene_folder_status, #fe_scene_test_result) {
+    overflow-wrap: anywhere;
+}
+
+.floating-expression-settings #fe_scene_panel .fe-scene-feedback {
+    font-size: 0.82em;
+    color: var(--SmartThemeQuoteColor, #ffbd80);
+    opacity: 1;
 }
 
 /* Fields */
@@ -584,6 +690,37 @@
 }
 
 /* ---------- Display Mode: Fullscreen ---------- */
+.fe-scene-layer {
+    position: fixed;
+    inset: 0;
+    /* ST's narrow layout can collapse an inset-only layer around absolute images. */
+    height: 100vh;
+    height: 100dvh;
+    pointer-events: none;
+}
+
+.fe-scene-layer > .fe-scene-image {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+}
+
+.fe-scene-layer > .fe-scene-image-visible {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fe-scene-layer > .fe-scene-image {
+        transition: none;
+    }
+}
+
 #floating-expression-holder.fe-fullscreen {
     z-index: var(--fe-sprite-z-index, 0);
     top: 0 !important;

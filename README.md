@@ -43,12 +43,31 @@ A [SillyTavern](https://github.com/SillyTavern/SillyTavern) extension that detec
 
 ### Settings Layout
 
-The panel puts the everyday controls first. The display mode switch sits at the
-top, followed by the cards for that mode, then **Motion**, and **Detection & tags**
+Use the tabs below the extension switch to configure expression sprites or scene
+backgrounds. The sprite tab starts with the display mode switch, followed by
+the cards for that mode, then **Motion**, and **Detection & tags**
 is collapsed at the bottom. Tuning options live inside each card's disclosure,
 so the common controls stay visible without opening anything. A status badge on
 each effect card shows whether it is active, waiting, or blocked, and reset
 actions sit quietly beside the card title.
+
+### Scene backgrounds
+
+Open **Scene backgrounds** in the extension settings to bind a SillyTavern
+background folder to the current chat. Create the folder and manage its images
+in SillyTavern's **Backgrounds → Global** tab. The extension uses the original
+filenames, so names like `classroom-day.webp` help the model pick a location.
+
+Enable scene backgrounds and switch to **Fullscreen**. When generating a reply,
+the model receives the current folder's filenames and a scene tag example.
+A reply containing `[scene:classroom-day.webp]` changes the background. Replies
+without a scene change keep the previous location. Reopening the chat or
+switching a swipe restores the scene from the selected conversation history.
+
+The background rule is shared across chats and can use a regex capture group
+or an HTML tag. Use the rule tester to check a sample reply against the chosen
+folder. A filename without its extension also works when it identifies exactly
+one image in that folder.
 
 ### Fullscreen Chat Appearance
 
@@ -215,17 +234,20 @@ the whitespace around the label is ignored.
 
 ## Tests
 
-Detection and the breathing engine have dependency-free regression suites:
+Expression detection, breathing and scene background matching have
+dependency-free regression suites:
 
 ```
 node test-detection.mjs
 node test-breathing.mjs
+node --test test-scene-background.mjs
 ```
 
 ## Requirements
 
 - SillyTavern 1.12.0+
-- Character sprite images configured
+- Character sprite images for expression rendering
+- SillyTavern's global background folders for scene switching
 
 ## License
 

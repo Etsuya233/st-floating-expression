@@ -5,7 +5,7 @@
             <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
 
-        <div class="inline-drawer-content">
+        <div id="fe_settings_panel" class="inline-drawer-content">
             <div class="fe-topbar">
                 <label class="checkbox_label fe-enable" for="fe_enabled">
                     <input id="fe_enabled" type="checkbox" />
@@ -17,631 +17,732 @@
                 </button>
             </div>
 
-            <div class="fe-mode-block">
-                <div class="fe-mode-label">Display mode</div>
-                <div class="fe-mode-switch" role="radiogroup" aria-label="Display mode">
-                    <label title="Draggable floating window">
-                        <input type="radio" name="fe_display_mode" value="window" />
-                        <span>Window</span>
-                    </label>
-                    <label title="Full-viewport sprite behind the chat">
-                        <input type="radio" name="fe_display_mode" value="fullscreen" />
-                        <span>Fullscreen</span>
-                    </label>
-                    <label title="Your own HTML and CSS">
-                        <input type="radio" name="fe_display_mode" value="custom" />
-                        <span>Custom</span>
-                    </label>
-                </div>
+            <div class="fe-settings-tabs" role="tablist" aria-label="Floating Expression settings">
+                <button id="fe_expression_tab" type="button" role="tab" aria-selected="true" aria-controls="fe_expression_panel">Expression sprites</button>
+                <button id="fe_scene_tab" type="button" role="tab" aria-selected="false" aria-controls="fe_scene_panel" tabindex="-1">Scene backgrounds</button>
             </div>
 
-            <!-- ═══ Display ═══ -->
-            <section class="fe-section">
-                <div class="fe-section-title">
-                    <i class="fa-solid fa-display"></i>
-                    <span>Display</span>
-                </div>
-
-                <!-- ─── Window ─── -->
-                <div id="fe_window_settings" class="fe-mode-panel" style="display: none;">
-                    <div class="fe-card">
-                        <div class="fe-card-head">
-                            <div class="fe-card-title">Window</div>
-                        </div>
-
-                        <div class="fe-card-body">
-                            <div class="fe-field">
-                                <label for="fe_window_size_preset">Size</label>
-                                <select id="fe_window_size_preset" class="text_pole">
-                                    <option value="small">Small (150×150)</option>
-                                    <option value="medium">Medium (300×300)</option>
-                                    <option value="large">Large (500×500)</option>
-                                    <option value="custom">Custom size</option>
-                                </select>
-                            </div>
-
-                            <div id="fe_window_custom_size" class="fe-inline-row" style="display: none;">
-                                <div class="fe-field">
-                                    <label for="fe_window_width">Width (px)</label>
-                                    <input id="fe_window_width" type="number" class="text_pole" min="50" max="2000" value="200" />
-                                </div>
-                                <div class="fe-field">
-                                    <label for="fe_window_height">Height (px)</label>
-                                    <input id="fe_window_height" type="number" class="text_pole" min="50" max="2000" value="200" />
-                                </div>
-                            </div>
-
-                            <div class="fe-field">
-                                <label for="fe_window_object_fit">Image fit</label>
-                                <select id="fe_window_object_fit" class="text_pole">
-                                    <option value="contain">Contain (show full image)</option>
-                                    <option value="cover">Cover (fill, may crop)</option>
-                                    <option value="fill">Fill (stretch)</option>
-                                    <option value="scale-down">Scale down</option>
-                                    <option value="none">None (original size)</option>
-                                </select>
-                            </div>
-
-                            <div class="fe-field">
-                                <label class="fe-range-header" for="fe_window_opacity">
-                                    <span>Opacity</span>
-                                    <output id="fe_window_opacity_value" for="fe_window_opacity">100%</output>
-                                </label>
-                                <input id="fe_window_opacity" type="range" min="0" max="1" step="0.01" value="1" />
-                            </div>
-
-                            <div class="fe-field">
-                                <label for="fe_window_bg_color">Background</label>
-                                <input id="fe_window_bg_color" type="text" class="text_pole" placeholder="rgba(30,30,30,0.6)" />
-                                <small>CSS color. Use <code>transparent</code> for no background.</small>
-                            </div>
-                        </div>
-
-                        <details class="fe-disclosure">
-                            <summary>
-                                <i class="fa-solid fa-chevron-right fe-chevron"></i>
-                                <span>Click behaviour &amp; layering</span>
-                            </summary>
-                            <div class="fe-card-body fe-disclosure-body">
-                                <label class="checkbox_label fe-check" for="fe_window_click_toggle">
-                                    <input id="fe_window_click_toggle" type="checkbox" />
-                                    <span>Click to toggle opacity</span>
-                                </label>
-
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_window_click_opacity">
-                                        <span>Dimmed opacity</span>
-                                        <output id="fe_window_click_opacity_value" for="fe_window_click_opacity">20%</output>
-                                    </label>
-                                    <input id="fe_window_click_opacity" type="range" min="0" max="1" step="0.01" value="0.2" />
-                                </div>
-
-                                <div class="fe-field">
-                                    <label for="fe_window_z_index">Layer (z-index)</label>
-                                    <input id="fe_window_z_index" type="number" class="text_pole" min="-1" max="99999" value="9990" />
-                                </div>
-                            </div>
-                        </details>
+            <div id="fe_expression_panel" role="tabpanel" aria-labelledby="fe_expression_tab">
+                <div class="fe-mode-block">
+                    <div class="fe-mode-label">Display mode</div>
+                    <div class="fe-mode-switch" role="radiogroup" aria-label="Display mode">
+                        <label title="Draggable floating window">
+                            <input type="radio" name="fe_display_mode" value="window" />
+                            <span>Window</span>
+                        </label>
+                        <label title="Full-viewport sprite behind the chat">
+                            <input type="radio" name="fe_display_mode" value="fullscreen" />
+                            <span>Fullscreen</span>
+                        </label>
+                        <label title="Your own HTML and CSS">
+                            <input type="radio" name="fe_display_mode" value="custom" />
+                            <span>Custom</span>
+                        </label>
                     </div>
                 </div>
 
-                <!-- ─── Fullscreen ─── -->
-                <div id="fe_fullscreen_settings" class="fe-mode-panel" style="display: none;">
-                    <div class="fe-card">
-                        <div class="fe-card-head">
-                            <div class="fe-card-title">Fullscreen sprite</div>
-                            <span id="fe_sprite_profile_badge" class="fe-badge fe-badge-muted" style="display: none;">Shared</span>
-                        </div>
+                <!-- ═══ Display ═══ -->
+                <section class="fe-section">
+                    <div class="fe-section-title">
+                        <i class="fa-solid fa-display"></i>
+                        <span>Display</span>
+                    </div>
 
-                        <div class="fe-card-body">
-                            <div class="fe-field">
-                                <label for="fe_fs_object_fit">Image fit</label>
-                                <select id="fe_fs_object_fit" class="text_pole">
-                                    <option value="contain">Contain</option>
-                                    <option value="cover">Cover (fill, may crop)</option>
-                                    <option value="fill">Fill (stretch)</option>
-                                    <option value="scale-down">Scale down</option>
-                                    <option value="none">None (original size)</option>
-                                    <option value="manual">Manual (size / position / rotation)</option>
-                                </select>
+                    <!-- ─── Window ─── -->
+                    <div id="fe_window_settings" class="fe-mode-panel" style="display: none;">
+                        <div class="fe-card">
+                            <div class="fe-card-head">
+                                <div class="fe-card-title">Window</div>
                             </div>
 
-                            <div class="fe-field">
-                                <label class="fe-range-header" for="fe_fs_opacity">
-                                    <span>Opacity</span>
-                                    <output id="fe_fs_opacity_value" for="fe_fs_opacity">15%</output>
-                                </label>
-                                <input id="fe_fs_opacity" type="range" min="0" max="1" step="0.01" value="0.15" />
-                            </div>
-
-                            <div id="fe_fs_manual_settings" class="fe-subblock" style="display: none;">
-                                <div id="fe_fs_manual_hint" class="fe-hint">
-                                    Starts from the full image (Contain), then applies your adjustments.
-                                </div>
-
+                            <div class="fe-card-body">
                                 <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_fs_scale">
-                                        <span>Scale</span>
-                                        <output id="fe_fs_scale_value" for="fe_fs_scale">1.00×</output>
-                                    </label>
-                                    <input id="fe_fs_scale" type="range" min="0.1" max="3" step="0.01" value="1" />
+                                    <label for="fe_window_size_preset">Size</label>
+                                    <select id="fe_window_size_preset" class="text_pole">
+                                        <option value="small">Small (150×150)</option>
+                                        <option value="medium">Medium (300×300)</option>
+                                        <option value="large">Large (500×500)</option>
+                                        <option value="custom">Custom size</option>
+                                    </select>
                                 </div>
 
-                                <div class="fe-inline-row">
+                                <div id="fe_window_custom_size" class="fe-inline-row" style="display: none;">
                                     <div class="fe-field">
-                                        <label class="fe-range-header" for="fe_fs_offset_x">
-                                            <span>Offset X</span>
-                                            <output id="fe_fs_offset_x_value" for="fe_fs_offset_x">0vw</output>
-                                        </label>
-                                        <input id="fe_fs_offset_x" type="range" min="-100" max="100" step="0.1" value="0" />
+                                        <label for="fe_window_width">Width (px)</label>
+                                        <input id="fe_window_width" type="number" class="text_pole" min="50" max="2000" value="200" />
                                     </div>
                                     <div class="fe-field">
-                                        <label class="fe-range-header" for="fe_fs_offset_y">
-                                            <span>Offset Y</span>
-                                            <output id="fe_fs_offset_y_value" for="fe_fs_offset_y">0vh</output>
-                                        </label>
-                                        <input id="fe_fs_offset_y" type="range" min="-100" max="100" step="0.1" value="0" />
+                                        <label for="fe_window_height">Height (px)</label>
+                                        <input id="fe_window_height" type="number" class="text_pole" min="50" max="2000" value="200" />
                                     </div>
                                 </div>
 
                                 <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_fs_rotation">
-                                        <span>Rotation</span>
-                                        <output id="fe_fs_rotation_value" for="fe_fs_rotation">0°</output>
-                                    </label>
-                                    <input id="fe_fs_rotation" type="range" min="-180" max="180" step="0.1" value="0" />
+                                    <label for="fe_window_object_fit">Image fit</label>
+                                    <select id="fe_window_object_fit" class="text_pole">
+                                        <option value="contain">Contain (show full image)</option>
+                                        <option value="cover">Cover (fill, may crop)</option>
+                                        <option value="fill">Fill (stretch)</option>
+                                        <option value="scale-down">Scale down</option>
+                                        <option value="none">None (original size)</option>
+                                    </select>
                                 </div>
 
-                                <div class="fe-action-row">
-                                    <button id="fe_fs_adjust_toggle" type="button" class="menu_button menu_button_icon">
-                                        <i class="fa-solid fa-arrows-up-down-left-right"></i>
-                                        <span>Adjust on screen</span>
-                                    </button>
-                                    <button id="fe_fs_transform_reset" type="button" class="menu_button menu_button_icon">
-                                        <i class="fa-solid fa-rotate-left"></i>
-                                        <span>Reset</span>
-                                    </button>
+                                <div class="fe-field">
+                                    <label class="fe-range-header" for="fe_window_opacity">
+                                        <span>Opacity</span>
+                                        <output id="fe_window_opacity_value" for="fe_window_opacity">100%</output>
+                                    </label>
+                                    <input id="fe_window_opacity" type="range" min="0" max="1" step="0.01" value="1" />
+                                </div>
+
+                                <div class="fe-field">
+                                    <label for="fe_window_bg_color">Background</label>
+                                    <input id="fe_window_bg_color" type="text" class="text_pole" placeholder="rgba(30,30,30,0.6)" />
+                                    <small>CSS color. Use <code>transparent</code> for no background.</small>
+                                </div>
+                            </div>
+
+                            <details class="fe-disclosure">
+                                <summary>
+                                    <i class="fa-solid fa-chevron-right fe-chevron"></i>
+                                    <span>Click behaviour &amp; layering</span>
+                                </summary>
+                                <div class="fe-card-body fe-disclosure-body">
+                                    <label class="checkbox_label fe-check" for="fe_window_click_toggle">
+                                        <input id="fe_window_click_toggle" type="checkbox" />
+                                        <span>Click to toggle opacity</span>
+                                    </label>
+
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_window_click_opacity">
+                                            <span>Dimmed opacity</span>
+                                            <output id="fe_window_click_opacity_value" for="fe_window_click_opacity">20%</output>
+                                        </label>
+                                        <input id="fe_window_click_opacity" type="range" min="0" max="1" step="0.01" value="0.2" />
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label for="fe_window_z_index">Layer (z-index)</label>
+                                        <input id="fe_window_z_index" type="number" class="text_pole" min="-1" max="99999" value="9990" />
+                                    </div>
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+
+                    <!-- ─── Fullscreen ─── -->
+                    <div id="fe_fullscreen_settings" class="fe-mode-panel" style="display: none;">
+                        <div class="fe-card">
+                            <div class="fe-card-head">
+                                <div class="fe-card-title">Fullscreen sprite</div>
+                                <span id="fe_sprite_profile_badge" class="fe-badge fe-badge-muted" style="display: none;">Shared</span>
+                            </div>
+
+                            <div class="fe-card-body">
+                                <div class="fe-field">
+                                    <label for="fe_fs_object_fit">Image fit</label>
+                                    <select id="fe_fs_object_fit" class="text_pole">
+                                        <option value="contain">Contain</option>
+                                        <option value="cover">Cover (fill, may crop)</option>
+                                        <option value="fill">Fill (stretch)</option>
+                                        <option value="scale-down">Scale down</option>
+                                        <option value="none">None (original size)</option>
+                                        <option value="manual">Manual (size / position / rotation)</option>
+                                    </select>
+                                </div>
+
+                                <div class="fe-field">
+                                    <label class="fe-range-header" for="fe_fs_opacity">
+                                        <span>Opacity</span>
+                                        <output id="fe_fs_opacity_value" for="fe_fs_opacity">15%</output>
+                                    </label>
+                                    <input id="fe_fs_opacity" type="range" min="0" max="1" step="0.01" value="0.15" />
+                                </div>
+
+                                <div id="fe_fs_manual_settings" class="fe-subblock" style="display: none;">
+                                    <div id="fe_fs_manual_hint" class="fe-hint">
+                                        Starts from the full image (Contain), then applies your adjustments.
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_fs_scale">
+                                            <span>Scale</span>
+                                            <output id="fe_fs_scale_value" for="fe_fs_scale">1.00×</output>
+                                        </label>
+                                        <input id="fe_fs_scale" type="range" min="0.1" max="3" step="0.01" value="1" />
+                                    </div>
+
+                                    <div class="fe-inline-row">
+                                        <div class="fe-field">
+                                            <label class="fe-range-header" for="fe_fs_offset_x">
+                                                <span>Offset X</span>
+                                                <output id="fe_fs_offset_x_value" for="fe_fs_offset_x">0vw</output>
+                                            </label>
+                                            <input id="fe_fs_offset_x" type="range" min="-100" max="100" step="0.1" value="0" />
+                                        </div>
+                                        <div class="fe-field">
+                                            <label class="fe-range-header" for="fe_fs_offset_y">
+                                                <span>Offset Y</span>
+                                                <output id="fe_fs_offset_y_value" for="fe_fs_offset_y">0vh</output>
+                                            </label>
+                                            <input id="fe_fs_offset_y" type="range" min="-100" max="100" step="0.1" value="0" />
+                                        </div>
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_fs_rotation">
+                                            <span>Rotation</span>
+                                            <output id="fe_fs_rotation_value" for="fe_fs_rotation">0°</output>
+                                        </label>
+                                        <input id="fe_fs_rotation" type="range" min="-180" max="180" step="0.1" value="0" />
+                                    </div>
+
+                                    <div class="fe-action-row">
+                                        <button id="fe_fs_adjust_toggle" type="button" class="menu_button menu_button_icon">
+                                            <i class="fa-solid fa-arrows-up-down-left-right"></i>
+                                            <span>Adjust on screen</span>
+                                        </button>
+                                        <button id="fe_fs_transform_reset" type="button" class="menu_button menu_button_icon">
+                                            <i class="fa-solid fa-rotate-left"></i>
+                                            <span>Reset</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="fe-card">
+                            <div class="fe-card-head">
+                                <div class="fe-card-title">Scene &amp; chat</div>
+                                <span id="fe_chat_fade_state" class="fe-badge fe-badge-muted">Off</span>
+                                <button id="fe_chat_reset" type="button" class="fe-icon-button"
+                                    title="Reset chat appearance" aria-label="Reset chat appearance">
+                                    <i class="fa-solid fa-rotate-left"></i>
+                                </button>
+                            </div>
+
+                            <div class="fe-card-body">
+                                <label class="checkbox_label fe-check" for="fe_chat_fade_enabled">
+                                    <input id="fe_chat_fade_enabled" type="checkbox" />
+                                    <span>Chat fade (visual novel)</span>
+                                </label>
+
+                                <div id="fe_chat_fade_settings" class="fe-nested-body" style="display: none;">
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_chat_start">
+                                            <span>Fade start</span>
+                                            <output id="fe_chat_start_value" for="fe_chat_start">50%</output>
+                                        </label>
+                                        <input id="fe_chat_start" type="range" min="0" max="100" step="1" value="50" />
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_chat_fade">
+                                            <span>Fade length</span>
+                                            <output id="fe_chat_fade_value" for="fe_chat_fade">10%</output>
+                                        </label>
+                                        <input id="fe_chat_fade" type="range" min="0" max="100" step="1" value="10" />
+                                        <small>Messages soften as they scroll past the top edge. 0% gives a sharp edge.</small>
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label for="fe_chat_phone_start">Phone fade start (%)</label>
+                                        <input id="fe_chat_phone_start" type="number" class="text_pole" min="0" max="100" step="1" placeholder="Use fade start" />
+                                    </div>
+                                </div>
+
+                                <div id="fe_chat_sprite_mode_setting" class="fe-field" style="display: none;">
+                                    <label for="fe_chat_sprite_mode">Sprite profile</label>
+                                    <select id="fe_chat_sprite_mode" class="text_pole">
+                                        <option value="shared">Shared with normal chat</option>
+                                        <option value="separate">Separate for faded chat</option>
+                                    </select>
+                                    <small>The faded layout can use its own fit, opacity and placement.</small>
+                                </div>
+                            </div>
+
+                            <details class="fe-disclosure">
+                                <summary>
+                                    <i class="fa-solid fa-chevron-right fe-chevron"></i>
+                                    <span>Tint &amp; blur</span>
+                                </summary>
+                                <div class="fe-card-body fe-disclosure-body">
+                                    <div class="fe-field">
+                                        <label for="fe_chat_tint_color">Tint color</label>
+                                        <input id="fe_chat_tint_color" type="text" class="text_pole" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="Theme color, or #472F47" />
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label for="fe_chat_tint_alpha">Tint opacity</label>
+                                        <input id="fe_chat_tint_alpha" type="number" class="text_pole" min="0" max="1" step="0.01" placeholder="Theme opacity" />
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label for="fe_chat_blur">Chat blur (px)</label>
+                                        <input id="fe_chat_blur" type="number" class="text_pole" min="0" max="50" step="1" placeholder="Theme blur" />
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label for="fe_chat_blur_scope">Blur applies to</label>
+                                        <select id="fe_chat_blur_scope" class="text_pole">
+                                            <option value="scene">Background and sprite</option>
+                                            <option value="background">Background only</option>
+                                            <option value="none">None</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+
+                    <!-- ─── Custom ─── -->
+                    <div id="fe_custom_settings" class="fe-mode-panel" style="display: none;">
+                        <div class="fe-card">
+                            <div class="fe-card-head">
+                                <div class="fe-card-title">Custom markup</div>
+                            </div>
+
+                            <div class="fe-card-body">
+                                <div class="fe-field">
+                                    <label for="fe_custom_html">HTML template</label>
+                                    <small>Variables: <code>{{imageSrc}}</code>, <code>{{label}}</code></small>
+                                    <textarea id="fe_custom_html" class="text_pole textarea_compact autoSetHeight" rows="4" placeholder='<div class="my-expr"><img src="{{imageSrc}}" alt="{{label}}" /></div>'></textarea>
+                                </div>
+
+                                <div class="fe-field">
+                                    <label for="fe_custom_css">CSS</label>
+                                    <textarea id="fe_custom_css" class="text_pole textarea_compact autoSetHeight" rows="4" placeholder='.my-expr { border: 3px solid gold; }'></textarea>
                                 </div>
                             </div>
                         </div>
                     </div>
+                </section>
 
-                    <div class="fe-card">
+                <!-- ═══ Motion ═══ -->
+                <section id="fe_motion_section" class="fe-section" style="display: none;">
+                    <div class="fe-section-title">
+                        <i class="fa-solid fa-wind"></i>
+                        <span>Motion</span>
+                    </div>
+
+                    <div id="fe_breathing_card" class="fe-card">
                         <div class="fe-card-head">
-                            <div class="fe-card-title">Scene &amp; chat</div>
-                            <span id="fe_chat_fade_state" class="fe-badge fe-badge-muted">Off</span>
-                            <button id="fe_chat_reset" type="button" class="fe-icon-button"
-                                title="Reset chat appearance" aria-label="Reset chat appearance">
+                            <label class="checkbox_label fe-card-toggle" for="fe_breathing_enabled">
+                                <input id="fe_breathing_enabled" type="checkbox" />
+                                <span>Breathing</span>
+                            </label>
+                            <span id="fe_breathing_badge" class="fe-badge fe-badge-muted">Off</span>
+                        </div>
+
+                        <div class="fe-card-body">
+                            <div class="fe-field">
+                                <label class="fe-range-header" for="fe_breathing_rate">
+                                    <span>Rate</span>
+                                    <output id="fe_breathing_rate_value" for="fe_breathing_rate">12.0 /min</output>
+                                </label>
+                                <input id="fe_breathing_rate" type="range" min="2" max="30" step="0.5" value="12" />
+                            </div>
+
+                            <div class="fe-field">
+                                <label class="fe-range-header" for="fe_breathing_depth">
+                                    <span>Depth</span>
+                                    <output id="fe_breathing_depth_value" for="fe_breathing_depth">2.0%</output>
+                                </label>
+                                <input id="fe_breathing_depth" type="range" min="0" max="6" step="0.1" value="2" />
+                            </div>
+
+                            <p id="fe_breathing_status" class="fe-status-detail"></p>
+
+                            <details class="fe-disclosure">
+                                <summary>
+                                    <i class="fa-solid fa-chevron-right fe-chevron"></i>
+                                    <span>Fine tuning</span>
+                                </summary>
+                                <div class="fe-card-body fe-disclosure-body">
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_breathing_rise">
+                                            <span>Rise</span>
+                                            <output id="fe_breathing_rise_value" for="fe_breathing_rise">1.0%</output>
+                                        </label>
+                                        <input id="fe_breathing_rise" type="range" min="0" max="3" step="0.1" value="1" />
+                                        <small>How far the sprite lifts on the way in, as a percent of its height.</small>
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_breathing_variation">
+                                            <span>Variation</span>
+                                            <output id="fe_breathing_variation_value" for="fe_breathing_variation">0.30</output>
+                                        </label>
+                                        <input id="fe_breathing_variation" type="range" min="0" max="1" step="0.05" value="0.3" />
+                                        <small>Lets each breath differ a little. 0 is metronomic.</small>
+                                    </div>
+
+                                    <label class="checkbox_label fe-check" for="fe_breathing_ignore_reduced_motion">
+                                        <input id="fe_breathing_ignore_reduced_motion" type="checkbox" />
+                                        <span>Breathe even with reduced motion</span>
+                                    </label>
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+
+                    <div id="fe_parallax_card" class="fe-card" style="display: none;">
+                        <div class="fe-card-head">
+                            <label class="checkbox_label fe-card-toggle" for="fe_parallax_enabled">
+                                <input id="fe_parallax_enabled" type="checkbox" />
+                                <span>Parallax</span>
+                            </label>
+                            <span id="fe_parallax_badge" class="fe-badge fe-badge-muted">Off</span>
+                            <button id="fe_parallax_reset" type="button" class="fe-icon-button"
+                                title="Reset parallax settings" aria-label="Reset parallax settings">
                                 <i class="fa-solid fa-rotate-left"></i>
                             </button>
                         </div>
 
                         <div class="fe-card-body">
-                            <label class="checkbox_label fe-check" for="fe_chat_fade_enabled">
-                                <input id="fe_chat_fade_enabled" type="checkbox" />
-                                <span>Chat fade (visual novel)</span>
-                            </label>
-
-                            <div id="fe_chat_fade_settings" class="fe-nested-body" style="display: none;">
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_chat_start">
-                                        <span>Fade start</span>
-                                        <output id="fe_chat_start_value" for="fe_chat_start">50%</output>
-                                    </label>
-                                    <input id="fe_chat_start" type="range" min="0" max="100" step="1" value="50" />
-                                </div>
-
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_chat_fade">
-                                        <span>Fade length</span>
-                                        <output id="fe_chat_fade_value" for="fe_chat_fade">10%</output>
-                                    </label>
-                                    <input id="fe_chat_fade" type="range" min="0" max="100" step="1" value="10" />
-                                    <small>Messages soften as they scroll past the top edge. 0% gives a sharp edge.</small>
-                                </div>
-
-                                <div class="fe-field">
-                                    <label for="fe_chat_phone_start">Phone fade start (%)</label>
-                                    <input id="fe_chat_phone_start" type="number" class="text_pole" min="0" max="100" step="1" placeholder="Use fade start" />
-                                </div>
+                            <div class="fe-field">
+                                <label class="fe-range-header" for="fe_parallax_intensity">
+                                    <span>Intensity</span>
+                                    <output id="fe_parallax_intensity_value" for="fe_parallax_intensity">1.00×</output>
+                                </label>
+                                <input id="fe_parallax_intensity" type="range" min="0" max="2" step="0.05" value="1" />
                             </div>
 
-                            <div id="fe_chat_sprite_mode_setting" class="fe-field" style="display: none;">
-                                <label for="fe_chat_sprite_mode">Sprite profile</label>
-                                <select id="fe_chat_sprite_mode" class="text_pole">
-                                    <option value="shared">Shared with normal chat</option>
-                                    <option value="separate">Separate for faded chat</option>
-                                </select>
-                                <small>The faded layout can use its own fit, opacity and placement.</small>
+                            <div id="fe_parallax_actions" class="fe-action-row" style="display: none;">
+                                <button id="fe_parallax_grant" type="button" class="menu_button menu_button_icon">
+                                    <i class="fa-solid fa-mobile-screen-button"></i>
+                                    <span>Grant access</span>
+                                </button>
+                                <button id="fe_parallax_recenter" type="button" class="menu_button menu_button_icon">
+                                    <i class="fa-solid fa-crosshairs"></i>
+                                    <span>Recenter</span>
+                                </button>
                             </div>
+
+                            <p id="fe_parallax_status" class="fe-status-detail"></p>
+
+                            <details class="fe-disclosure">
+                                <summary>
+                                    <i class="fa-solid fa-chevron-right fe-chevron"></i>
+                                    <span>Tuning &amp; recentering</span>
+                                </summary>
+                                <div class="fe-card-body fe-disclosure-body">
+                                    <div class="fe-field">
+                                        <label for="fe_parallax_source">Input</label>
+                                        <select id="fe_parallax_source" class="text_pole">
+                                            <option value="auto">Auto (sensor on touch, pointer on desktop)</option>
+                                            <option value="motion">Device motion sensor</option>
+                                            <option value="pointer">Mouse pointer</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_parallax_max_angle">
+                                            <span>Max rotation</span>
+                                            <output id="fe_parallax_max_angle_value" for="fe_parallax_max_angle">3.0°</output>
+                                        </label>
+                                        <input id="fe_parallax_max_angle" type="range" min="0" max="25" step="0.5" value="3" />
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_parallax_max_shift">
+                                            <span>Max drift</span>
+                                            <output id="fe_parallax_max_shift_value" for="fe_parallax_max_shift">8.0%</output>
+                                        </label>
+                                        <input id="fe_parallax_max_shift" type="range" min="0" max="12" step="0.5" value="8" />
+                                        <small>How far the sprite slides, as a percent of the viewport.</small>
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_parallax_glide">
+                                            <span>Glide</span>
+                                            <output id="fe_parallax_glide_value" for="fe_parallax_glide">0.60</output>
+                                        </label>
+                                        <input id="fe_parallax_glide" type="range" min="0" max="1" step="0.05" value="0.6" />
+                                        <small>Inertia. Raise it for more weight and a longer coast.</small>
+                                    </div>
+
+                                    <label class="checkbox_label fe-check" for="fe_parallax_auto_recenter">
+                                        <input id="fe_parallax_auto_recenter" type="checkbox" />
+                                        <span>Ease back to centre when held still</span>
+                                    </label>
+
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_parallax_recenter_delay">
+                                            <span>Recenter after</span>
+                                            <output id="fe_parallax_recenter_delay_value" for="fe_parallax_recenter_delay">1500ms</output>
+                                        </label>
+                                        <input id="fe_parallax_recenter_delay" type="range" min="200" max="5000" step="100" value="1500" />
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_parallax_recenter_time">
+                                            <span>Return time</span>
+                                            <output id="fe_parallax_recenter_time_value" for="fe_parallax_recenter_time">1.2s</output>
+                                        </label>
+                                        <input id="fe_parallax_recenter_time" type="range" min="0.2" max="5" step="0.1" value="1.2" />
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_parallax_recenter_threshold">
+                                            <span>Movement threshold</span>
+                                            <output id="fe_parallax_recenter_threshold_value" for="fe_parallax_recenter_threshold">3.0°</output>
+                                        </label>
+                                        <input id="fe_parallax_recenter_threshold" type="range" min="0.5" max="15" step="0.5" value="3" />
+                                    </div>
+                                </div>
+                            </details>
+
+                            <details class="fe-disclosure">
+                                <summary>
+                                    <i class="fa-solid fa-chevron-right fe-chevron"></i>
+                                    <span>Advanced tuning</span>
+                                </summary>
+                                <div class="fe-card-body fe-disclosure-body">
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_parallax_input_range">
+                                            <span>Full effect at</span>
+                                            <output id="fe_parallax_input_range_value" for="fe_parallax_input_range">20°</output>
+                                        </label>
+                                        <input id="fe_parallax_input_range" type="range" min="5" max="45" step="1" value="20" />
+                                        <small>Device tilt, from the neutral pose, that reaches full effect.</small>
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_parallax_deadzone">
+                                            <span>Dead zone</span>
+                                            <output id="fe_parallax_deadzone_value" for="fe_parallax_deadzone">1.0°</output>
+                                        </label>
+                                        <input id="fe_parallax_deadzone" type="range" min="0" max="8" step="0.5" value="1" />
+                                        <small>Tilt ignored around the neutral pose, which hides hand shake.</small>
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_parallax_smoothing">
+                                            <span>Smoothing</span>
+                                            <output id="fe_parallax_smoothing_value" for="fe_parallax_smoothing">0.12</output>
+                                        </label>
+                                        <input id="fe_parallax_smoothing" type="range" min="0.02" max="0.6" step="0.01" value="0.12" />
+                                        <small>Lower is calmer, higher is snappier.</small>
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_parallax_perspective">
+                                            <span>Perspective</span>
+                                            <output id="fe_parallax_perspective_value" for="fe_parallax_perspective">1200px</output>
+                                        </label>
+                                        <input id="fe_parallax_perspective" type="range" min="400" max="4000" step="50" value="1200" />
+                                        <small>Distance to the virtual camera. Larger is flatter.</small>
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_parallax_zoom">
+                                            <span>Edge zoom</span>
+                                            <output id="fe_parallax_zoom_value" for="fe_parallax_zoom">1.350×</output>
+                                        </label>
+                                        <input id="fe_parallax_zoom" type="range" min="1" max="1.6" step="0.005" value="1.35" />
+                                        <small>Enlarges the sprite so sliding and leaning do not reveal empty edges.</small>
+                                    </div>
+
+                                    <div class="fe-field">
+                                        <label class="fe-range-header" for="fe_parallax_inertia">
+                                            <span>Turn inertia</span>
+                                            <output id="fe_parallax_inertia_value" for="fe_parallax_inertia">0.00</output>
+                                        </label>
+                                        <input id="fe_parallax_inertia" type="range" min="0" max="1" step="0.05" value="0" />
+                                        <small>Adds a kick while the device is turning fast.</small>
+                                    </div>
+
+                                    <label class="checkbox_label fe-check" for="fe_parallax_invert_x">
+                                        <input id="fe_parallax_invert_x" type="checkbox" />
+                                        <span>Invert horizontal tilt</span>
+                                    </label>
+
+                                    <label class="checkbox_label fe-check" for="fe_parallax_invert_y">
+                                        <input id="fe_parallax_invert_y" type="checkbox" />
+                                        <span>Invert vertical tilt</span>
+                                    </label>
+
+                                    <label class="checkbox_label fe-check" for="fe_parallax_swap_axes">
+                                        <input id="fe_parallax_swap_axes" type="checkbox" />
+                                        <span>Swap axes</span>
+                                    </label>
+
+                                    <label class="checkbox_label fe-check" for="fe_parallax_ignore_reduced_motion">
+                                        <input id="fe_parallax_ignore_reduced_motion" type="checkbox" />
+                                        <span>Run with reduced motion</span>
+                                    </label>
+                                </div>
+                            </details>
                         </div>
-
-                        <details class="fe-disclosure">
-                            <summary>
-                                <i class="fa-solid fa-chevron-right fe-chevron"></i>
-                                <span>Tint &amp; blur</span>
-                            </summary>
-                            <div class="fe-card-body fe-disclosure-body">
-                                <div class="fe-field">
-                                    <label for="fe_chat_tint_color">Tint color</label>
-                                    <input id="fe_chat_tint_color" type="text" class="text_pole" maxlength="7" pattern="#[0-9a-fA-F]{6}" placeholder="Theme color, or #472F47" />
-                                </div>
-
-                                <div class="fe-field">
-                                    <label for="fe_chat_tint_alpha">Tint opacity</label>
-                                    <input id="fe_chat_tint_alpha" type="number" class="text_pole" min="0" max="1" step="0.01" placeholder="Theme opacity" />
-                                </div>
-
-                                <div class="fe-field">
-                                    <label for="fe_chat_blur">Chat blur (px)</label>
-                                    <input id="fe_chat_blur" type="number" class="text_pole" min="0" max="50" step="1" placeholder="Theme blur" />
-                                </div>
-
-                                <div class="fe-field">
-                                    <label for="fe_chat_blur_scope">Blur applies to</label>
-                                    <select id="fe_chat_blur_scope" class="text_pole">
-                                        <option value="scene">Background and sprite</option>
-                                        <option value="background">Background only</option>
-                                        <option value="none">None</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </details>
                     </div>
-                </div>
+                </section>
 
-                <!-- ─── Custom ─── -->
-                <div id="fe_custom_settings" class="fe-mode-panel" style="display: none;">
+                <!-- ═══ Detection ═══ -->
+                <details id="fe_detection_section" class="fe-section fe-detection">
+                    <summary class="fe-section-head">
+                        <span class="fe-section-title">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <span>Detection &amp; tags</span>
+                        </span>
+                        <span id="fe_detection_summary" class="fe-badge fe-badge-muted">Regex</span>
+                        <i class="fa-solid fa-chevron-right fe-chevron"></i>
+                    </summary>
+
                     <div class="fe-card">
-                        <div class="fe-card-head">
-                            <div class="fe-card-title">Custom markup</div>
-                        </div>
-
                         <div class="fe-card-body">
                             <div class="fe-field">
-                                <label for="fe_custom_html">HTML template</label>
-                                <small>Variables: <code>{{imageSrc}}</code>, <code>{{label}}</code></small>
-                                <textarea id="fe_custom_html" class="text_pole textarea_compact autoSetHeight" rows="4" placeholder='<div class="my-expr"><img src="{{imageSrc}}" alt="{{label}}" /></div>'></textarea>
+                                <label for="fe_detection_mode">Detection mode</label>
+                                <select id="fe_detection_mode" class="text_pole">
+                                    <option value="regex">Regex pattern</option>
+                                    <option value="html_tag">HTML tag</option>
+                                </select>
+                            </div>
+
+                            <div id="fe_regex_settings" class="fe-field">
+                                <label for="fe_regex_pattern">Regex pattern</label>
+                                <input id="fe_regex_pattern" type="text" class="text_pole" placeholder="\[expression[：:](.+?)\]" />
+                                <small>Use a capture group <code>()</code> to extract the label.</small>
+                            </div>
+
+                            <div id="fe_html_tag_settings" class="fe-field" style="display: none;">
+                                <label for="fe_html_tag_name">HTML tag name</label>
+                                <input id="fe_html_tag_name" type="text" class="text_pole" placeholder="expression" />
+                                <small>Example: <code>&lt;expression&gt;joy&lt;/expression&gt;</code></small>
                             </div>
 
                             <div class="fe-field">
-                                <label for="fe_custom_css">CSS</label>
-                                <textarea id="fe_custom_css" class="text_pole textarea_compact autoSetHeight" rows="4" placeholder='.my-expr { border: 3px solid gold; }'></textarea>
+                                <label for="fe_fallback_expression">Fallback expression</label>
+                                <input id="fe_fallback_expression" type="text" class="text_pole" placeholder="e.g. neutral" />
+                                <small>Used when detection fails. Leave empty to hide.</small>
+                            </div>
+
+                            <details class="fe-disclosure">
+                                <summary>
+                                    <i class="fa-solid fa-chevron-right fe-chevron"></i>
+                                    <span>Streaming</span>
+                                </summary>
+                                <div class="fe-card-body fe-disclosure-body">
+                                    <label class="checkbox_label fe-check" for="fe_stream_detection">
+                                        <input id="fe_stream_detection" type="checkbox" />
+                                        <span>Detect while streaming</span>
+                                    </label>
+
+                                    <div id="fe_stream_debounce_settings" class="fe-field">
+                                        <label for="fe_stream_debounce_ms">Debounce (ms)</label>
+                                        <input id="fe_stream_debounce_ms" type="number" class="text_pole" min="50" max="5000" step="50" value="300" />
+                                        <small>Higher is calmer and cheaper; lower updates sooner.</small>
+                                    </div>
+                                </div>
+                            </details>
+
+                            <div class="fe-subblock fe-tag-help">
+                                <div class="fe-subblock-title">Tag visibility</div>
+                                <small>Copy this pattern into a SillyTavern Regex script to hide expression tags in chat.</small>
+                                <button id="fe_copy_regex" type="button" class="menu_button menu_button_icon fe-button-block">
+                                    <i class="fa-solid fa-copy"></i>
+                                    <span>Copy hide-tag regex</span>
+                                </button>
                             </div>
                         </div>
                     </div>
-                </div>
-            </section>
+                </details>
+            </div>
 
-            <!-- ═══ Motion ═══ -->
-            <section id="fe_motion_section" class="fe-section" style="display: none;">
-                <div class="fe-section-title">
-                    <i class="fa-solid fa-wind"></i>
-                    <span>Motion</span>
-                </div>
-
-                <div id="fe_breathing_card" class="fe-card">
+            <div id="fe_scene_panel" role="tabpanel" aria-labelledby="fe_scene_tab" hidden>
+                <div class="fe-card">
                     <div class="fe-card-head">
-                        <label class="checkbox_label fe-card-toggle" for="fe_breathing_enabled">
-                            <input id="fe_breathing_enabled" type="checkbox" />
-                            <span>Breathing</span>
+                        <label class="checkbox_label fe-card-toggle" for="fe_scene_enabled">
+                            <input id="fe_scene_enabled" type="checkbox" />
+                            <span>Enable scene backgrounds</span>
                         </label>
-                        <span id="fe_breathing_badge" class="fe-badge fe-badge-muted">Off</span>
                     </div>
-
-                    <div class="fe-card-body">
-                        <div class="fe-field">
-                            <label class="fe-range-header" for="fe_breathing_rate">
-                                <span>Rate</span>
-                                <output id="fe_breathing_rate_value" for="fe_breathing_rate">12.0 /min</output>
-                            </label>
-                            <input id="fe_breathing_rate" type="range" min="2" max="30" step="0.5" value="12" />
-                        </div>
-
-                        <div class="fe-field">
-                            <label class="fe-range-header" for="fe_breathing_depth">
-                                <span>Depth</span>
-                                <output id="fe_breathing_depth_value" for="fe_breathing_depth">2.0%</output>
-                            </label>
-                            <input id="fe_breathing_depth" type="range" min="0" max="6" step="0.1" value="2" />
-                        </div>
-
-                        <p id="fe_breathing_status" class="fe-status-detail"></p>
-
-                        <details class="fe-disclosure">
-                            <summary>
-                                <i class="fa-solid fa-chevron-right fe-chevron"></i>
-                                <span>Fine tuning</span>
-                            </summary>
-                            <div class="fe-card-body fe-disclosure-body">
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_breathing_rise">
-                                        <span>Rise</span>
-                                        <output id="fe_breathing_rise_value" for="fe_breathing_rise">1.0%</output>
-                                    </label>
-                                    <input id="fe_breathing_rise" type="range" min="0" max="3" step="0.1" value="1" />
-                                    <small>How far the sprite lifts on the way in, as a percent of its height.</small>
-                                </div>
-
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_breathing_variation">
-                                        <span>Variation</span>
-                                        <output id="fe_breathing_variation_value" for="fe_breathing_variation">0.30</output>
-                                    </label>
-                                    <input id="fe_breathing_variation" type="range" min="0" max="1" step="0.05" value="0.3" />
-                                    <small>Lets each breath differ a little. 0 is metronomic.</small>
-                                </div>
-
-                                <label class="checkbox_label fe-check" for="fe_breathing_ignore_reduced_motion">
-                                    <input id="fe_breathing_ignore_reduced_motion" type="checkbox" />
-                                    <span>Breathe even with reduced motion</span>
-                                </label>
-                            </div>
-                        </details>
-                    </div>
-                </div>
-
-                <div id="fe_parallax_card" class="fe-card" style="display: none;">
-                    <div class="fe-card-head">
-                        <label class="checkbox_label fe-card-toggle" for="fe_parallax_enabled">
-                            <input id="fe_parallax_enabled" type="checkbox" />
-                            <span>Parallax</span>
-                        </label>
-                        <span id="fe_parallax_badge" class="fe-badge fe-badge-muted">Off</span>
-                        <button id="fe_parallax_reset" type="button" class="fe-icon-button"
-                            title="Reset parallax settings" aria-label="Reset parallax settings">
-                            <i class="fa-solid fa-rotate-left"></i>
+                    <div id="fe_scene_fullscreen_hint" class="fe-card-body">
+                        <small class="fe-hint">Backgrounds and scene prompts are active in Fullscreen mode.</small>
+                        <button id="fe_scene_fullscreen" type="button" class="menu_button menu_button_icon fe-button-block">
+                            <i class="fa-solid fa-expand" aria-hidden="true"></i>
+                            <span>Switch to Fullscreen</span>
                         </button>
                     </div>
-
-                    <div class="fe-card-body">
-                        <div class="fe-field">
-                            <label class="fe-range-header" for="fe_parallax_intensity">
-                                <span>Intensity</span>
-                                <output id="fe_parallax_intensity_value" for="fe_parallax_intensity">1.00×</output>
-                            </label>
-                            <input id="fe_parallax_intensity" type="range" min="0" max="2" step="0.05" value="1" />
-                        </div>
-
-                        <div id="fe_parallax_actions" class="fe-action-row" style="display: none;">
-                            <button id="fe_parallax_grant" type="button" class="menu_button menu_button_icon">
-                                <i class="fa-solid fa-mobile-screen-button"></i>
-                                <span>Grant access</span>
-                            </button>
-                            <button id="fe_parallax_recenter" type="button" class="menu_button menu_button_icon">
-                                <i class="fa-solid fa-crosshairs"></i>
-                                <span>Recenter</span>
-                            </button>
-                        </div>
-
-                        <p id="fe_parallax_status" class="fe-status-detail"></p>
-
-                        <details class="fe-disclosure">
-                            <summary>
-                                <i class="fa-solid fa-chevron-right fe-chevron"></i>
-                                <span>Tuning &amp; recentering</span>
-                            </summary>
-                            <div class="fe-card-body fe-disclosure-body">
-                                <div class="fe-field">
-                                    <label for="fe_parallax_source">Input</label>
-                                    <select id="fe_parallax_source" class="text_pole">
-                                        <option value="auto">Auto (sensor on touch, pointer on desktop)</option>
-                                        <option value="motion">Device motion sensor</option>
-                                        <option value="pointer">Mouse pointer</option>
-                                    </select>
-                                </div>
-
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_parallax_max_angle">
-                                        <span>Max rotation</span>
-                                        <output id="fe_parallax_max_angle_value" for="fe_parallax_max_angle">3.0°</output>
-                                    </label>
-                                    <input id="fe_parallax_max_angle" type="range" min="0" max="25" step="0.5" value="3" />
-                                </div>
-
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_parallax_max_shift">
-                                        <span>Max drift</span>
-                                        <output id="fe_parallax_max_shift_value" for="fe_parallax_max_shift">8.0%</output>
-                                    </label>
-                                    <input id="fe_parallax_max_shift" type="range" min="0" max="12" step="0.5" value="8" />
-                                    <small>How far the sprite slides, as a percent of the viewport.</small>
-                                </div>
-
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_parallax_glide">
-                                        <span>Glide</span>
-                                        <output id="fe_parallax_glide_value" for="fe_parallax_glide">0.60</output>
-                                    </label>
-                                    <input id="fe_parallax_glide" type="range" min="0" max="1" step="0.05" value="0.6" />
-                                    <small>Inertia. Raise it for more weight and a longer coast.</small>
-                                </div>
-
-                                <label class="checkbox_label fe-check" for="fe_parallax_auto_recenter">
-                                    <input id="fe_parallax_auto_recenter" type="checkbox" />
-                                    <span>Ease back to centre when held still</span>
-                                </label>
-
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_parallax_recenter_delay">
-                                        <span>Recenter after</span>
-                                        <output id="fe_parallax_recenter_delay_value" for="fe_parallax_recenter_delay">1500ms</output>
-                                    </label>
-                                    <input id="fe_parallax_recenter_delay" type="range" min="200" max="5000" step="100" value="1500" />
-                                </div>
-
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_parallax_recenter_time">
-                                        <span>Return time</span>
-                                        <output id="fe_parallax_recenter_time_value" for="fe_parallax_recenter_time">1.2s</output>
-                                    </label>
-                                    <input id="fe_parallax_recenter_time" type="range" min="0.2" max="5" step="0.1" value="1.2" />
-                                </div>
-
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_parallax_recenter_threshold">
-                                        <span>Movement threshold</span>
-                                        <output id="fe_parallax_recenter_threshold_value" for="fe_parallax_recenter_threshold">3.0°</output>
-                                    </label>
-                                    <input id="fe_parallax_recenter_threshold" type="range" min="0.5" max="15" step="0.5" value="3" />
-                                </div>
-                            </div>
-                        </details>
-
-                        <details class="fe-disclosure">
-                            <summary>
-                                <i class="fa-solid fa-chevron-right fe-chevron"></i>
-                                <span>Advanced tuning</span>
-                            </summary>
-                            <div class="fe-card-body fe-disclosure-body">
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_parallax_input_range">
-                                        <span>Full effect at</span>
-                                        <output id="fe_parallax_input_range_value" for="fe_parallax_input_range">20°</output>
-                                    </label>
-                                    <input id="fe_parallax_input_range" type="range" min="5" max="45" step="1" value="20" />
-                                    <small>Device tilt, from the neutral pose, that reaches full effect.</small>
-                                </div>
-
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_parallax_deadzone">
-                                        <span>Dead zone</span>
-                                        <output id="fe_parallax_deadzone_value" for="fe_parallax_deadzone">1.0°</output>
-                                    </label>
-                                    <input id="fe_parallax_deadzone" type="range" min="0" max="8" step="0.5" value="1" />
-                                    <small>Tilt ignored around the neutral pose, which hides hand shake.</small>
-                                </div>
-
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_parallax_smoothing">
-                                        <span>Smoothing</span>
-                                        <output id="fe_parallax_smoothing_value" for="fe_parallax_smoothing">0.12</output>
-                                    </label>
-                                    <input id="fe_parallax_smoothing" type="range" min="0.02" max="0.6" step="0.01" value="0.12" />
-                                    <small>Lower is calmer, higher is snappier.</small>
-                                </div>
-
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_parallax_perspective">
-                                        <span>Perspective</span>
-                                        <output id="fe_parallax_perspective_value" for="fe_parallax_perspective">1200px</output>
-                                    </label>
-                                    <input id="fe_parallax_perspective" type="range" min="400" max="4000" step="50" value="1200" />
-                                    <small>Distance to the virtual camera. Larger is flatter.</small>
-                                </div>
-
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_parallax_zoom">
-                                        <span>Edge zoom</span>
-                                        <output id="fe_parallax_zoom_value" for="fe_parallax_zoom">1.350×</output>
-                                    </label>
-                                    <input id="fe_parallax_zoom" type="range" min="1" max="1.6" step="0.005" value="1.35" />
-                                    <small>Enlarges the sprite so sliding and leaning do not reveal empty edges.</small>
-                                </div>
-
-                                <div class="fe-field">
-                                    <label class="fe-range-header" for="fe_parallax_inertia">
-                                        <span>Turn inertia</span>
-                                        <output id="fe_parallax_inertia_value" for="fe_parallax_inertia">0.00</output>
-                                    </label>
-                                    <input id="fe_parallax_inertia" type="range" min="0" max="1" step="0.05" value="0" />
-                                    <small>Adds a kick while the device is turning fast.</small>
-                                </div>
-
-                                <label class="checkbox_label fe-check" for="fe_parallax_invert_x">
-                                    <input id="fe_parallax_invert_x" type="checkbox" />
-                                    <span>Invert horizontal tilt</span>
-                                </label>
-
-                                <label class="checkbox_label fe-check" for="fe_parallax_invert_y">
-                                    <input id="fe_parallax_invert_y" type="checkbox" />
-                                    <span>Invert vertical tilt</span>
-                                </label>
-
-                                <label class="checkbox_label fe-check" for="fe_parallax_swap_axes">
-                                    <input id="fe_parallax_swap_axes" type="checkbox" />
-                                    <span>Swap axes</span>
-                                </label>
-
-                                <label class="checkbox_label fe-check" for="fe_parallax_ignore_reduced_motion">
-                                    <input id="fe_parallax_ignore_reduced_motion" type="checkbox" />
-                                    <span>Run with reduced motion</span>
-                                </label>
-                            </div>
-                        </details>
-                    </div>
                 </div>
-            </section>
 
-            <!-- ═══ Detection ═══ -->
-            <details id="fe_detection_section" class="fe-section fe-detection">
-                <summary class="fe-section-head">
-                    <span class="fe-section-title">
-                        <i class="fa-solid fa-magnifying-glass"></i>
-                        <span>Detection &amp; tags</span>
-                    </span>
-                    <span id="fe_detection_summary" class="fe-badge fe-badge-muted">Regex</span>
-                    <i class="fa-solid fa-chevron-right fe-chevron"></i>
-                </summary>
-
-                <div class="fe-card">
-                    <div class="fe-card-body">
-                        <div class="fe-field">
-                            <label for="fe_detection_mode">Detection mode</label>
-                            <select id="fe_detection_mode" class="text_pole">
-                                <option value="regex">Regex pattern</option>
-                                <option value="html_tag">HTML tag</option>
-                            </select>
-                        </div>
-
-                        <div id="fe_regex_settings" class="fe-field">
-                            <label for="fe_regex_pattern">Regex pattern</label>
-                            <input id="fe_regex_pattern" type="text" class="text_pole" placeholder="\[expression[：:](.+?)\]" />
-                            <small>Use a capture group <code>()</code> to extract the label.</small>
-                        </div>
-
-                        <div id="fe_html_tag_settings" class="fe-field" style="display: none;">
-                            <label for="fe_html_tag_name">HTML tag name</label>
-                            <input id="fe_html_tag_name" type="text" class="text_pole" placeholder="expression" />
-                            <small>Example: <code>&lt;expression&gt;joy&lt;/expression&gt;</code></small>
-                        </div>
-
-                        <div class="fe-field">
-                            <label for="fe_fallback_expression">Fallback expression</label>
-                            <input id="fe_fallback_expression" type="text" class="text_pole" placeholder="e.g. neutral" />
-                            <small>Used when detection fails. Leave empty to hide.</small>
-                        </div>
-
-                        <details class="fe-disclosure">
-                            <summary>
-                                <i class="fa-solid fa-chevron-right fe-chevron"></i>
-                                <span>Streaming</span>
-                            </summary>
-                            <div class="fe-card-body fe-disclosure-body">
-                                <label class="checkbox_label fe-check" for="fe_stream_detection">
-                                    <input id="fe_stream_detection" type="checkbox" />
-                                    <span>Detect while streaming</span>
-                                </label>
-
-                                <div id="fe_stream_debounce_settings" class="fe-field">
-                                    <label for="fe_stream_debounce_ms">Debounce (ms)</label>
-                                    <input id="fe_stream_debounce_ms" type="number" class="text_pole" min="50" max="5000" step="50" value="300" />
-                                    <small>Higher is calmer and cheaper; lower updates sooner.</small>
-                                </div>
+                <section class="fe-section" aria-labelledby="fe_scene_assets_heading">
+                    <h3 id="fe_scene_assets_heading" class="fe-section-title">Scene assets</h3>
+                    <div class="fe-card">
+                        <div class="fe-card-body fe-scene-card-body">
+                            <div class="fe-field">
+                                <label for="fe_scene_folder">Folder for this chat</label>
+                                <select id="fe_scene_folder" class="text_pole" aria-describedby="fe_scene_folder_status" disabled>
+                                    <option value="">No folder selected</option>
+                                </select>
+                                <small id="fe_scene_folder_status" role="status"></small>
                             </div>
-                        </details>
-
-                        <div class="fe-subblock fe-tag-help">
-                            <div class="fe-subblock-title">Tag visibility</div>
-                            <small>Copy this pattern into a SillyTavern Regex script to hide expression tags in chat.</small>
-                            <button id="fe_copy_regex" type="button" class="menu_button menu_button_icon fe-button-block">
-                                <i class="fa-solid fa-copy"></i>
-                                <span>Copy hide-tag regex</span>
-                            </button>
+                            <div id="fe_scene_gallery" class="fe-scene-gallery" role="group" aria-label="Preview scene backgrounds"></div>
+                            <div class="fe-action-row">
+                                <button id="fe_scene_copy_names" type="button" class="menu_button" disabled>Copy background names</button>
+                                <button id="fe_scene_unbind" type="button" class="menu_button" disabled>Remove folder binding</button>
+                                <button id="fe_scene_exit_preview" type="button" class="menu_button" hidden>End preview</button>
+                            </div>
+                            <div id="fe_scene_load_error" class="fe-scene-feedback" role="status"></div>
                         </div>
                     </div>
-                </div>
-            </details>
+                </section>
+
+                <section class="fe-section" aria-labelledby="fe_scene_rule_heading">
+                    <h3 id="fe_scene_rule_heading" class="fe-section-title">Background extraction rule</h3>
+                    <div class="fe-card">
+                        <div class="fe-card-body fe-scene-card-body">
+                            <div class="fe-field">
+                                <label for="fe_scene_mode">Detection mode</label>
+                                <select id="fe_scene_mode" class="text_pole">
+                                    <option value="regex">Regex pattern</option>
+                                    <option value="html_tag">HTML tag</option>
+                                </select>
+                            </div>
+                            <div id="fe_scene_regex_settings" class="fe-field">
+                                <label for="fe_scene_regex">Regex pattern</label>
+                                <input id="fe_scene_regex" type="text" class="text_pole" spellcheck="false" autocomplete="off" aria-describedby="fe_scene_regex_help fe_scene_regex_error" />
+                                <small id="fe_scene_regex_help">Use a JavaScript regex. The first capture group must contain the filename.</small>
+                                <small id="fe_scene_regex_error" class="fe-scene-feedback" role="status"></small>
+                            </div>
+                            <div id="fe_scene_html_settings" class="fe-field" hidden>
+                                <label for="fe_scene_tag">HTML tag name</label>
+                                <input id="fe_scene_tag" type="text" class="text_pole" placeholder="scene" spellcheck="false" autocomplete="off" aria-describedby="fe_scene_tag_error" />
+                                <small id="fe_scene_tag_error" class="fe-scene-feedback" role="status"></small>
+                            </div>
+                            <div class="fe-field">
+                                <label for="fe_scene_example">Output example</label>
+                                <input id="fe_scene_example" type="text" class="text_pole" spellcheck="false" autocomplete="off" aria-describedby="fe_scene_example_help fe_scene_example_error" />
+                                <small id="fe_scene_example_help">For a custom regex, include <code>{{filename}}</code> where the filename should appear.</small>
+                                <small id="fe_scene_example_error" class="fe-scene-feedback" role="status"></small>
+                            </div>
+                            <button id="fe_scene_save_rule" type="button" class="menu_button fe-button-block">Save rule</button>
+                            <div class="fe-subblock fe-tag-help">
+                                <small>Paste this pattern into a SillyTavern Regex script and set it to run only on chat display.</small>
+                                <button id="fe_scene_copy_regex" type="button" class="menu_button menu_button_icon fe-button-block">
+                                    <i class="fa-solid fa-copy" aria-hidden="true"></i>
+                                    <span>Copy hide-scene-tag regex</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="fe-section" aria-labelledby="fe_scene_test_heading">
+                    <h3 id="fe_scene_test_heading" class="fe-section-title">Rule test</h3>
+                    <div class="fe-card">
+                        <div class="fe-card-body fe-scene-card-body">
+                            <div class="fe-field">
+                                <label for="fe_scene_test_input">Reply to test</label>
+                                <textarea id="fe_scene_test_input" class="text_pole textarea_compact" rows="3" placeholder="Paste a reply with a scene tag"></textarea>
+                            </div>
+                            <button id="fe_scene_test" type="button" class="menu_button fe-button-block">Test rule</button>
+                            <div id="fe_scene_test_result" class="fe-hint" role="status"></div>
+                        </div>
+                    </div>
+                </section>
+            </div>
         </div>
     </div>
 </div>
