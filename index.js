@@ -44,7 +44,6 @@ const DEFAULT_SETTINGS = {
     detectionMode: 'regex',
     regexPattern: '\\[expression[：:](.+?)\\]',
     htmlTagName: 'expression',
-    hideTag: false,
     streamDetection: true,
     streamDebounceMs: 300,
     fallbackExpression: '',
@@ -265,6 +264,8 @@ function initSettings() {
         extension_settings[EXTENSION_NAME] = {};
     }
     mergeDefaults(extension_settings[EXTENSION_NAME], DEFAULT_SETTINGS);
+    // The old Hide-tag checkbox never controlled anything; drop its stale key.
+    delete getSettings().hideTag;
     migrateFullscreenSettings(getSettings());
     liftUntouchedParallax();
 }
@@ -273,13 +274,83 @@ function saveSettings() {
     saveSettingsDebounced();
 }
 
+function formatPercent(value) {
+    const number = Number(value);
+    return Number.isFinite(number) ? `${Math.round(number * 100)}%` : '—';
+}
+
+/** Set a compact status badge and clear the previous tone. */
+function setBadge($badge, text, tone = 'muted') {
+    if (!$badge.length) return;
+    $badge
+        .text(text)
+        .removeClass('fe-badge-muted fe-badge-off fe-badge-active fe-badge-warn fe-badge-waiting')
+        .addClass(`fe-badge-${tone}`);
+}
+
+/** Show a one-line status below a card body, usually only while it needs attention. */
+function setStatusDetail($detail, text, warning = false, show = true) {
+    if (!$detail.length) return;
+    $detail
+        .text(text)
+        .toggleClass('fe-show', show && !!text)
+        .toggleClass('fe-warn', warning);
+}
+
+/** Push the window opacity values and the click-toggle disabled state into the panel. */
+function syncWindowControls() {
+    const w = getSettings().window;
+    const clickEnabled = !!w.clickToggle;
+    $('#fe_window_opacity_value').text(formatPercent(w.opacity));
+    $('#fe_window_click_opacity_value').text(formatPercent(w.clickOpacity));
+    $('#fe_window_click_opacity')
+        .prop('disabled', !clickEnabled)
+        .closest('.fe-field')
+        .toggleClass('fe-disabled', !clickEnabled);
+}
+
+function updateSpriteOpacityLabel() {
+    const { opacity } = getSpriteSettings();
+    $('#fe_fs_opacity_value').text(formatPercent(opacity));
+}
+
+/** Show which sprite profile the Fullscreen controls are editing. */
+function syncSpriteProfileBadge(settings = getSettings()) {
+    const $badge = $('#fe_sprite_profile_badge');
+    if (!$badge.length) return;
+
+    const { fullscreen } = settings;
+    $badge.toggle(fullscreen.chatFade);
+    if (!fullscreen.chatFade) return;
+
+    const separate = usesSeparateSprite(settings);
+    setBadge($badge, separate ? 'Faded layout' : 'Shared', separate ? 'active' : 'muted');
+    $badge.attr('title', separate
+        ? 'These controls edit the layout used while chat fade is on.'
+        : 'These controls edit the shared layout.');
+}
+
+/** Keep the Detection summary and the stream debounce state in sync. */
+function updateDetectionSummary() {
+    const s = getSettings();
+    const isRegex = s.detectionMode === 'regex';
+    const detail = isRegex ? s.regexPattern : `<${s.htmlTagName}>`;
+    $('#fe_detection_summary')
+        .text(isRegex ? 'Regex' : 'HTML tag')
+        .attr('title', detail);
+
+    $('#fe_stream_debounce_ms')
+        .prop('disabled', !s.streamDetection)
+        .closest('.fe-field')
+        .toggleClass('fe-disabled', !s.streamDetection);
+}
+
 /** Populate UI controls from saved settings */
 function loadSettingsUI() {
     const s = getSettings();
 
     // General
     $('#fe_enabled').prop('checked', s.enabled);
-    $('#fe_hide_tag').prop('checked', s.hideTag);
     $('#fe_detection_mode').val(s.detectionMode);
     $('#fe_regex_pattern').val(s.regexPattern);
     $('#fe_html_tag_name').val(s.htmlTagName);
@@ -288,7 +359,9 @@ function loadSettingsUI() {
     $('#fe_stream_debounce_ms').val(s.streamDebounceMs);
 
     // Display mode
-    $('#fe_display_mode').val(s.displayMode);
+    const displayMode = DISPLAY_MODES.includes(s.displayMode) ? s.displayMode : 'window';
+    if (displayMode !== s.displayMode) s.displayMode = displayMode;
+    $(`input[name="fe_display_mode"][value="${displayMode}"]`).prop('checked', true);
 
     // Window
     $('#fe_window_size_preset').val(s.window.sizePreset);
@@ -300,6 +373,7 @@ function loadSettingsUI() {
     $('#fe_window_click_toggle').prop('checked', s.window.clickToggle);
     $('#fe_window_click_opacity').val(s.window.clickOpacity);
     $('#fe_window_z_index').val(s.window.zIndex);
+    syncWindowControls();
 
     // Full-viewport sprite
     syncSpriteControls();
@@ -320,12 +394,16 @@ function loadSettingsUI() {
 function toggleDetectionModeUI(mode) {
     $('#fe_regex_settings').toggle(mode === 'regex');
     $('#fe_html_tag_settings').toggle(mode === 'html_tag');
+    updateDetectionSummary();
 }
 
 function toggleDisplayModeUI(mode) {
+    const fullscreen = isFullscreen(mode);
     $('#fe_window_settings').toggle(mode === 'window');
-    $('#fe_fullscreen_settings').toggle(isFullscreen(mode));
+    $('#fe_fullscreen_settings').toggle(fullscreen);
     $('#fe_custom_settings').toggle(mode === 'custom');
+    $('#fe_motion_section').toggle(mode !== 'custom');
+    $('#fe_parallax_card').toggle(fullscreen);
 }
 
 function toggleWindowCustomSize(preset) {
@@ -336,10 +414,20 @@ function syncSpriteControls() {
     const settings = getSettings();
     const { objectFit, opacity } = getSpriteSettings(settings);
     const manual = objectFit === 'manual';
+    const separate = usesSeparateSprite(settings);
+    const showPlacement = manual || separate;
+
     $('#fe_fs_object_fit').val(objectFit);
     $('#fe_fs_opacity').val(opacity);
-    $('#fe_fs_manual_settings').toggle(manual || usesSeparateSprite(settings));
-    $('#fe_fs_manual_hint, #fe_fs_adjust_toggle').toggle(manual);
+    updateSpriteOpacityLabel();
+
+    $('#fe_fs_manual_settings').toggle(showPlacement);
+    $('#fe_fs_manual_hint').toggle(showPlacement).text(manual
+        ? 'Starts from the full image (Contain), then applies your adjustments.'
+        : 'Placement applies to this separate layout. Set Image fit to Manual to edit it on screen.');
+    $('#fe_fs_adjust_toggle').toggle(manual);
+
+    syncSpriteProfileBadge(settings);
     syncTransformControls();
 }
 
@@ -352,8 +440,10 @@ function syncFullscreenChatControls() {
     const { fullscreen } = getSettings();
     const { chatFade, fadedChat } = fullscreen;
     $('#fe_chat_fade_enabled').prop('checked', chatFade);
+    setBadge($('#fe_chat_fade_state'), chatFade ? 'On' : 'Off', chatFade ? 'active' : 'muted');
     $('#fe_chat_fade_settings, #fe_chat_sprite_mode_setting').toggle(chatFade);
-    $('#fe_chat_reset span').text(chatFade ? 'Reset faded layout' : 'Reset chat appearance');
+    const resetLabel = chatFade ? 'Reset faded layout' : 'Reset chat appearance';
+    $('#fe_chat_reset').attr({ title: resetLabel, 'aria-label': resetLabel });
     for (const key of ['start', 'fade', 'phone_start', 'sprite_mode']) {
         $(`#fe_chat_${key}`).val(fadedChat[key] ?? '');
     }
@@ -361,8 +451,12 @@ function syncFullscreenChatControls() {
     for (const key of Object.keys(DEFAULT_CHAT_APPEARANCE)) {
         $(`#fe_chat_${key}`).val(appearance[key] ?? '');
     }
-    $('#fe_chat_blur').prop('disabled', appearance.blur_scope === 'none');
+    $('#fe_chat_blur')
+        .prop('disabled', appearance.blur_scope === 'none')
+        .closest('.fe-field')
+        .toggleClass('fe-disabled', appearance.blur_scope === 'none');
     updateFullscreenChatReadouts();
+    syncSpriteProfileBadge();
 }
 
 function updateFullscreenChatReadouts() {
@@ -407,7 +501,12 @@ function bindFullscreenChatControls() {
             const settings = getFullscreenChatSettings();
             if (settings[key] === value) return;
             settings[key] = value;
-            if (key === 'blur_scope') $('#fe_chat_blur').prop('disabled', value === 'none');
+            if (key === 'blur_scope') {
+                $('#fe_chat_blur')
+                    .prop('disabled', value === 'none')
+                    .closest('.fe-field')
+                    .toggleClass('fe-disabled', value === 'none');
+            }
             updateFullscreenChatReadouts();
             refreshFullscreen();
             saveSettings();
@@ -453,11 +552,6 @@ function bindSettingsListeners() {
         }
     });
 
-    $('#fe_hide_tag').on('change', function () {
-        getSettings().hideTag = !!$(this).prop('checked');
-        saveSettings();
-    });
-
     $('#fe_detection_mode').on('change', function () {
         const mode = String($(this).val());
         getSettings().detectionMode = mode;
@@ -468,11 +562,13 @@ function bindSettingsListeners() {
 
     $('#fe_regex_pattern').on('input', function () {
         getSettings().regexPattern = String($(this).val());
+        updateDetectionSummary();
         saveSettings();
     });
 
     $('#fe_html_tag_name').on('input', function () {
         getSettings().htmlTagName = String($(this).val());
+        updateDetectionSummary();
         saveSettings();
     });
 
@@ -493,6 +589,7 @@ function bindSettingsListeners() {
 
     $('#fe_stream_detection').on('change', function () {
         getSettings().streamDetection = !!$(this).prop('checked');
+        updateDetectionSummary();
         saveSettings();
     });
 
@@ -502,6 +599,10 @@ function bindSettingsListeners() {
     });
 
     $('#fe_force_refresh').on('click', function () {
+        const button = $(this);
+        button.addClass('fe-spinning');
+        window.setTimeout(() => button.removeClass('fe-spinning'), 500);
+
         spriteCache.clear();
         currentExpression = null;
         currentImageSrc = '';
@@ -509,12 +610,13 @@ function bindSettingsListeners() {
     });
 
     // ── Display mode ──
-    $('#fe_display_mode').on('change', function () {
-        const mode = String($(this).val());
+    $('input[name="fe_display_mode"]').on('change', function () {
+        const mode = String(this.value);
         stopAdjusting();
         getSettings().displayMode = mode;
         toggleDisplayModeUI(mode);
         syncSpriteControls();
+        syncFullscreenChatControls();
         applyDisplayMode();
         if (getContext().chatId) promptForMotionAccess();
         saveSettings();
@@ -583,24 +685,39 @@ function bindSettingsListeners() {
     });
 
     $('#fe_window_opacity').on('input', function () {
-        getSettings().window.opacity = parseFloat($(this).val()) || 1;
+        const value = parseFloat($(this).val());
+        if (!Number.isFinite(value)) return;
+        getSettings().window.opacity = value;
         isOpacityToggled = false;
+        syncWindowControls();
         applyWindowStyles();
         saveSettings();
     });
 
     $('#fe_window_click_toggle').on('change', function () {
-        getSettings().window.clickToggle = !!$(this).prop('checked');
+        const enabled = !!$(this).prop('checked');
+        getSettings().window.clickToggle = enabled;
+        if (!enabled) {
+            isOpacityToggled = false;
+            applyWindowStyles();
+        }
+        syncWindowControls();
         saveSettings();
     });
 
     $('#fe_window_click_opacity').on('input', function () {
-        getSettings().window.clickOpacity = parseFloat($(this).val()) || 0.2;
+        const value = parseFloat($(this).val());
+        if (!Number.isFinite(value)) return;
+        getSettings().window.clickOpacity = value;
+        if (isOpacityToggled) applyWindowStyles();
+        syncWindowControls();
         saveSettings();
     });
 
     $('#fe_window_z_index').on('input', function () {
-        getSettings().window.zIndex = parseInt($(this).val()) || 9990;
+        const value = parseInt($(this).val());
+        if (!Number.isFinite(value)) return;
+        getSettings().window.zIndex = value;
         applyWindowStyles();
         saveSettings();
     });
@@ -620,6 +737,7 @@ function bindSettingsListeners() {
     $('#fe_fs_opacity').on('input', function () {
         if (!Number.isFinite(this.valueAsNumber)) return;
         getSpriteSettings().opacity = clamp(this.valueAsNumber, 0, 1);
+        updateSpriteOpacityLabel();
         applyFullViewportStyles();
         saveSettings();
     });
@@ -934,8 +1052,9 @@ function promptForMotionAccess() {
 }
 
 function updateParallaxStatus() {
-    const $status = $('#fe_parallax_status');
-    if (!$status.length) return;
+    const $badge = $('#fe_parallax_badge');
+    const $detail = $('#fe_parallax_status');
+    if (!$badge.length) return;
 
     const p = getSettings().fullscreen.parallax;
     const status = getParallaxStatus();
@@ -943,48 +1062,75 @@ function updateParallaxStatus() {
     const showGrant = p.enabled && wantsMotion
         && status.needsPermission && status.permission !== 'granted';
     const showRecenter = status.running && status.source === 'motion';
-    let text = 'Off.';
+
+    let badge = 'Off';
+    let tone = 'muted';
+    let detail = '';
     let warning = false;
 
     if (p.enabled) {
         if (!wantsMotion) {
-            text = status.running ? 'Active — following the mouse pointer.' : 'Waiting for a sprite in Fullscreen.';
+            badge = status.running ? 'Pointer' : 'Waiting';
+            tone = status.running ? 'active' : 'waiting';
+            detail = status.running ? '' : 'Waiting for a sprite in Fullscreen.';
         } else if (!status.supported) {
-            text = 'This device does not report motion sensors.';
+            badge = 'No sensor';
+            tone = 'warn';
+            detail = 'This device does not report motion sensors.';
             warning = true;
         } else if (!status.secure) {
-            text = 'Motion sensors need a secure context (HTTPS or localhost).';
+            badge = 'HTTPS needed';
+            tone = 'warn';
+            detail = 'Motion sensors need a secure context (HTTPS or localhost).';
             warning = true;
         } else if (status.permission === 'denied') {
-            text = 'Motion access denied. Allow it in the browser site settings, then reload.';
+            badge = 'Access denied';
+            tone = 'warn';
+            detail = 'Allow motion access in the browser site settings, then reload.';
             warning = true;
         } else if (showGrant) {
-            text = 'Motion access has not been granted for this page yet.';
+            badge = 'Needs access';
+            tone = 'warn';
+            detail = 'Motion access has not been granted for this page yet.';
             warning = true;
         } else if (!status.running) {
-            text = status.reducedMotion && !p.ignoreReducedMotion
-                ? 'Paused — your system asks for reduced motion.'
+            const paused = status.reducedMotion && !p.ignoreReducedMotion;
+            badge = paused ? 'Paused' : 'Waiting';
+            tone = paused ? 'warn' : 'waiting';
+            detail = paused
+                ? 'Your system asks for reduced motion.'
                 : 'Waiting for a sprite in Fullscreen.';
+            warning = paused;
         } else if (!status.hasSensorData) {
-            text = 'Active — waiting for sensor readings.';
+            badge = 'Waiting';
+            tone = 'waiting';
+            detail = 'Waiting for sensor readings.';
         } else if (status.flatPose) {
-            text = 'Active — the device is lying almost flat, hold it upright.';
+            badge = 'Hold upright';
+            tone = 'warn';
+            detail = 'The device is lying almost flat, hold it upright.';
+            warning = true;
         } else if (status.recentring) {
-            text = 'Active — easing back to centre.';
+            badge = 'Recentring';
+            tone = 'active';
+            detail = 'Easing back to centre.';
         } else {
-            text = 'Active — following the device orientation.';
+            badge = 'Active';
+            tone = 'active';
         }
     }
 
     // Runs once per animation frame while the sampler is live, so keep the
     // DOM untouched unless something actually changed.
-    const key = `${text}|${warning}|${showGrant}|${showRecenter}`;
+    const key = `${badge}|${tone}|${detail}|${showGrant}|${showRecenter}`;
     if (key === lastParallaxStatusKey) return;
     lastParallaxStatusKey = key;
 
-    $status.text(text).toggleClass('fe-warn', warning);
+    setBadge($badge, badge, tone);
+    setStatusDetail($detail, detail, warning, !!detail);
     $('#fe_parallax_grant').toggle(showGrant);
     $('#fe_parallax_recenter').toggle(showRecenter);
+    $('#fe_parallax_actions').toggle(showGrant || showRecenter);
 }
 
 // =============================================================
@@ -1058,31 +1204,44 @@ function onBreathingChanged() {
 }
 
 function updateBreathingStatus() {
-    const $status = $('#fe_breathing_status');
-    if (!$status.length) return;
+    const $badge = $('#fe_breathing_badge');
+    const $detail = $('#fe_breathing_status');
+    if (!$badge.length) return;
 
     const s = getSettings();
     const b = s.breathing;
-    let text = 'Off.';
+    let badge = 'Off';
+    let tone = 'muted';
+    let detail = '';
     let warning = false;
 
     if (b.enabled) {
         if (s.displayMode === 'custom') {
-            text = 'Not used in Custom HTML mode.';
+            badge = 'Not used';
+            tone = 'muted';
+            detail = 'Custom HTML mode replaces the sprite.';
         } else if (b.depth <= 0 && b.rise <= 0) {
-            text = 'Set a depth or a rise above zero to see it.';
+            badge = 'No effect';
+            tone = 'warn';
+            detail = 'Set a depth or a rise above zero to see it.';
             warning = true;
         } else if (reducedMotionMedia.matches && !b.ignoreReducedMotion) {
-            text = 'Paused — your system asks for reduced motion.';
+            badge = 'Paused';
+            tone = 'warn';
+            detail = 'Your system asks for reduced motion.';
             warning = true;
         } else if (!isBreathingRunning()) {
-            text = 'Waiting for a sprite on screen.';
+            badge = 'Waiting';
+            tone = 'waiting';
+            detail = 'Waiting for a sprite on screen.';
         } else {
-            text = 'Active.';
+            badge = 'Active';
+            tone = 'active';
         }
     }
 
-    $status.text(text).toggleClass('fe-warn', warning);
+    setBadge($badge, badge, tone);
+    setStatusDetail($detail, detail, warning, !!detail);
 }
 
 /**

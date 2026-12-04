@@ -41,30 +41,42 @@ A [SillyTavern](https://github.com/SillyTavern/SillyTavern) extension that detec
    ```
 4. The matching sprite will appear in the floating container
 
+### Settings Layout
+
+The panel puts the everyday controls first. The display mode switch sits at the
+top, followed by the cards for that mode, then **Motion**, and **Detection & tags**
+is collapsed at the bottom. Tuning options live inside each card's disclosure,
+so the common controls stay visible without opening anything. A status badge on
+each effect card shows whether it is active, waiting, or blocked, and reset
+actions sit quietly beside the card title.
+
 ### Fullscreen Chat Appearance
 
-Set **Display Mode** to **Fullscreen**. The sprite sits behind the native chat.
-Enable **Chat fade (Visual Novel)** to have the chat surface fade in over the
-scene. The fade starts halfway through the available chat area by default and
-spans 10% of that area. On phones you can set a separate starting point.
-Messages begin below the fade and soften as they scroll past the top edge.
-Set **Fade length** to 0% for a sharp edge at the chosen starting point.
+Select **Fullscreen** in the display mode switch. The sprite sits behind the
+native chat. Enable **Chat fade (visual novel)** in the **Scene & chat** card to
+have the chat surface fade in over the scene. The fade starts halfway through
+the available chat area by default and spans 10% of that area. On phones you can
+set a separate starting point. Messages begin below the fade and soften as they
+scroll past the top edge. Set **Fade length** to 0% for a sharp edge at the
+chosen starting point.
 
-Both layouts offer chat tint and blur settings. Blank fields follow the active
-theme, and a blank **Chat blur** also follows SillyTavern's Fast UI setting.
-**Background and sprite** blurs the scene behind messages. **Background only**
-keeps the sprite sharp. **None** turns off blur behind the messages and composer
-while preserving the chat tint and the theme's blur elsewhere.
+Open **Tint & blur** in the same card for the chat surface settings. Blank fields
+follow the active theme, and a blank **Chat blur** also follows SillyTavern's
+Fast UI setting. **Background and sprite** blurs the scene behind messages.
+**Background only** keeps the sprite sharp. **None** turns off blur behind the
+messages and composer while preserving the chat tint and the theme's blur
+elsewhere.
 
 ### Sprite Placement
 
 The two chat layouts share image fit, opacity and placement by default.
-With chat fade enabled, select **Use separate settings with chat fade** under
-**Sprite settings** to keep a different composition for the faded layout.
-Motion parallax is shared.
+With chat fade enabled, set **Sprite profile** to **Separate for faded chat**
+in the **Scene & chat** card to keep a different composition for the faded
+layout. The **Fullscreen sprite** card then shows **Faded layout** so you know
+which composition its controls are editing. Motion parallax is shared.
 
-1. Set **Display Mode** to **Fullscreen** and **Image Fit** to **Manual (size / position / rotation)**
-2. Either drag the sliders in the settings panel, or click **Adjust on screen** and work directly on the sprite:
+1. Select **Fullscreen** as the display mode and set **Image fit** to **Manual (size / position / rotation)**
+2. Either drag the sliders in the **Fullscreen sprite** card, or click **Adjust on screen** and work directly on the sprite:
    - drag inside the dashed frame to move it
    - drag a corner handle to scale it
    - drag the round handle above the frame to rotate it
@@ -79,17 +91,17 @@ small tilt. The movement also has weight, because the sprite is dragged along
 by a spring rather than pinned to the reading — it sets off a touch late,
 coasts on after the device stops, and settles instead of stopping dead.
 
-1. Set **Display Mode** to **Fullscreen**
-2. Tick **Motion parallax**
+1. Select **Fullscreen** as the display mode
+2. Turn on **Parallax** under **Motion**
 3. Grant the sensor access when the page asks for it. The extension offers it
    as a clickable notification each time a chat is opened, and **Grant access**
-   in this panel does the same thing. Then hold the device the way you normally
-   would and tap **Recenter** to set that pose as the neutral one
+   next to the status does the same thing. Then hold the device the way you
+   normally would and tap **Recenter** to set that pose as the neutral one
 
-**Input source** — `Auto` uses the sensors on touch devices and the mouse
-pointer on desktop, where there is no gyroscope to read. The pointer source
-follows the mouse across the viewport and ignores touch input, so scrolling
-the chat does not shake the sprite.
+**Input** — `Auto` uses the sensors on touch devices and the mouse pointer on
+desktop, where there is no gyroscope to read. The pointer source follows the
+mouse across the viewport and ignores touch input, so scrolling the chat does
+not shake the sprite.
 
 **Requirements** — Browsers only expose the sensors in a secure context, so
 the page has to be served over HTTPS (or opened on `localhost`). SillyTavern
@@ -112,40 +124,40 @@ its position, so the sprite simply goes where the cursor goes.
 the effect moves and tilts that one image; it is not the part-by-part parallax
 of a Live2D model. The accelerometer sees two degrees of freedom: leaning the
 device left and right, and tipping it forwards and backwards. A turn about the
-vertical axis is invisible to it, which is where **Gyroscope Inertia** comes
-in: it adds a short kick while the device is turning fast and decays back.
+vertical axis is invisible to it, which is where **Turn inertia** comes in:
+it adds a short kick while the device is turning fast and decays back.
 Carrying the device across a plane is a third kind of motion, read from the
 linear acceleration rather than from gravity.
 
 **Recentring** — On by default. Once the posture has been steady for
-`Stillness Delay`, that posture becomes the new centre and the sprite eases
+**Recenter after**, that posture becomes the new centre and the sprite eases
 back to the middle instead of staying parked where your hand stopped.
-`Return Time` is the time constant of that return, and `Stillness Threshold`
+**Return time** is the time constant of that return, and **Movement threshold**
 is how far the device may drift before it counts as movement again, which is
 also what keeps sensor noise from resetting the timer. Turn the option off if
 you want to hold a lean indefinitely. Recentring only applies to the sensor
 source; the pointer source maps the absolute mouse position, so it stays put.
 
-**Tuning** — `Intensity`, `Max Drift`, `Max Rotation` and `Glide` cover most
-of it. `Max Drift` is how far the image slides, as a percent of the viewport,
-and `Max Rotation` is how far it leans while it slides. `Glide` is the
+**Tuning** — `Intensity`, `Max drift`, `Max rotation` and `Glide` cover most
+of it. `Max drift` is how far the image slides, as a percent of the viewport,
+and `Max rotation` is how far it leans while it slides. `Glide` is the
 inertia: the sprite gathers speed behind the device, carries on after it
 stops, and coasts a little past the target. The glide is a share of the slide,
-so a longer `Max Drift` is what makes it read on screen; at 8 percent the
+so a longer `Max drift` is what makes it read on screen; at 8 percent the
 sprite is a little over halfway when the hand stops, and covers the rest in
 about a tenth of a second.
 
-The advanced block holds the saturation distance (`Full Effect At`), the
-`Dead Zone` around the neutral pose, `Smoothing`, the `Perspective` distance,
-`Zoom Compensation`, axis inversion and the swap. `Smoothing` sets how closely
-the sprite tracks the device: lower values trail further behind and therefore
-glide longer. `Zoom Compensation` is the margin that keeps the slide from
-uncovering an edge, and it has to grow with `Max Drift` and `Intensity`. If
-the sprite leans the wrong way for the way you hold the device, the two invert
-checkboxes fix that without any other change. The tilt fades out on its own
-while the device lies nearly flat, where the lean reading loses its
-direction. **Reset Parallax Settings** at the top of the panel puts every
-parallax value back to its default after a confirmation.
+**Advanced tuning** holds the saturation distance (`Full effect at`), the
+`Dead zone` around the neutral pose, `Smoothing`, the `Perspective` distance,
+`Edge zoom`, axis inversion and the swap. `Smoothing` sets how closely the
+sprite tracks the device: lower values trail further behind and therefore
+glide longer. `Edge zoom` is the margin that keeps the slide from uncovering
+an edge, and it has to grow with `Max drift` and `Intensity`. If the sprite
+leans the wrong way for the way you hold the device, the two invert checkboxes
+fix that without any other change. The tilt fades out on its own while the
+device lies nearly flat, where the lean reading loses its direction. The reset
+icon in the **Parallax** card header puts every parallax value back to its
+default after a confirmation.
 
 ### Breathing
 
@@ -153,10 +165,10 @@ In Window and Fullscreen modes, the sprite swells as it takes a
 breath, lifts a little on the way in, and settles back.
 Nothing about it follows the chat, so it keeps moving while the model is quiet.
 
-1. Tick **Breathing**
-2. Set **Pace** (breaths per minute — 12 is a calm resting rate), **Depth** (how
-   much the sprite swells, as a percent of its size) and **Rise** (how far it
-   lifts, as a percent of its height)
+1. Turn on **Breathing** under **Motion**
+2. Set **Rate** (breaths per minute — 12 is a calm resting rate) and **Depth**
+   (how much the sprite swells, as a percent of its size). **Rise** (how far it
+   lifts, as a percent of its height) is under **Fine tuning**.
 
 **The shape of a breath** — breathing in takes less of the cycle than breathing
 out, and the curve flattens as it reaches each end, so the sprite dwells at the
@@ -175,13 +187,14 @@ animated behind a hidden sprite. It pauses while the on-screen placement editor
 is open, since the editor measures the sprite as you placed it, and it does not
 apply in Custom HTML mode, where the sprite image is replaced by your own
 template. Like the motion parallax, the system's reduce-motion preference holds
-it back; the checkbox below the sliders is there if you want it anyway.
+it back; **Breathe even with reduced motion** under **Fine tuning** is there if
+you want it anyway.
 
 ### Hiding Expression Tags
 
 To hide expression tags from the displayed message:
 
-1. Click **Copy Regex for Hiding Tags** button in the extension settings
+1. Open **Detection & tags** and click **Copy hide-tag regex**
 2. Go to **Extensions** → **Regex** and create a new script
 3. Paste the copied regex as the **Find Regex**
 4. Leave **Replace With** empty

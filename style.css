@@ -3,85 +3,532 @@
    ============================================================ */
 
 /* ---------- Settings panel ---------- */
-.floating-expression-settings .fe-setting-group {
-    margin: 6px 0;
+.floating-expression-settings {
+    width: 100%;
+    min-width: 0;
 }
 
-.floating-expression-settings .fe-setting-group label {
-    display: block;
-    margin-bottom: 2px;
+.floating-expression-settings,
+.floating-expression-settings * {
+    box-sizing: border-box;
+}
+
+/* Top bar */
+.floating-expression-settings .fe-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 2px 0 8px;
+}
+
+.floating-expression-settings .fe-enable {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
     font-weight: 600;
 }
 
-.floating-expression-settings .fe-setting-group small {
-    display: block;
-    margin-bottom: 4px;
+.floating-expression-settings .fe-enable input {
+    margin: 0 4px 0 0 !important;
+}
+
+/* Mode switch */
+.floating-expression-settings .fe-mode-block {
+    margin: 0 0 10px;
+}
+
+.floating-expression-settings .fe-mode-label {
+    margin: 0 0 4px 2px;
+    font-size: 0.78em;
+    font-weight: 600;
     opacity: 0.7;
 }
 
-.floating-expression-settings .fe-inline-row {
+.floating-expression-settings .fe-mode-switch {
     display: flex;
-    gap: 10px;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.18));
+    border-radius: 8px;
+    background: var(--black30a, rgba(0, 0, 0, 0.18));
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 4%, transparent);
 }
 
-.floating-expression-settings .fe-inline-row > div {
+.floating-expression-settings .fe-mode-switch label {
+    position: relative;
     flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.floating-expression-settings .fe-mode-switch input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.floating-expression-settings .fe-mode-switch span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 4px;
+    border-radius: 6px;
+    font-size: 0.78em;
+    line-height: 1.3;
+    color: var(--SmartThemeBodyColor);
+    opacity: 0.65;
+    cursor: pointer;
+    transition: background 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+
+.floating-expression-settings .fe-mode-switch label:hover span {
+    opacity: 0.9;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 6%, transparent);
+}
+
+.floating-expression-settings .fe-mode-switch input:checked + span {
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor, #e0b64f) 22%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--SmartThemeQuoteColor, #e0b64f) 55%, transparent);
+    color: var(--SmartThemeBodyColor);
+    font-weight: 600;
+    opacity: 1;
+}
+
+.floating-expression-settings .fe-mode-switch label:hover input:checked + span {
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor, #e0b64f) 28%, transparent);
+}
+
+.floating-expression-settings .fe-mode-switch input:focus-visible + span {
+    outline: 2px solid var(--SmartThemeQuoteColor, #e0b64f);
+    outline-offset: 1px;
+}
+
+/* Sections and cards */
+.floating-expression-settings .fe-section {
+    margin: 14px 0 4px;
+}
+
+.floating-expression-settings .fe-section-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 6px 2px;
+    font-size: 0.72em;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    opacity: 0.6;
+}
+
+.floating-expression-settings .fe-section-title i {
+    width: 12px;
+    text-align: center;
+    font-size: 0.95em;
+}
+
+.floating-expression-settings .fe-card {
+    margin: 8px 0;
+    padding: 8px 10px;
+    border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.15));
+    border-radius: 8px;
+    background: var(--black30a, rgba(0, 0, 0, 0.18));
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 4%, transparent);
+    min-width: 0;
+}
+
+.floating-expression-settings .fe-card-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 22px;
+}
+
+.floating-expression-settings .fe-card-title {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+    font-size: 0.95em;
+    line-height: 1.25;
+}
+
+.floating-expression-settings .fe-card-toggle {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    margin: 0;
+    font-weight: 700;
+    font-size: 0.95em;
+    line-height: 1.25;
+}
+
+.floating-expression-settings .fe-card-toggle input {
+    margin: 0 4px 0 0 !important;
+}
+
+.floating-expression-settings .fe-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    margin-top: 8px;
+}
+
+.floating-expression-settings .fe-nested-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* Fields */
+.floating-expression-settings .fe-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.floating-expression-settings .fe-field > label {
+    display: block;
+    margin: 0;
+    font-weight: 500;
+    font-size: 0.86em;
+    line-height: 1.3;
+    opacity: 0.9;
+}
+
+.floating-expression-settings .fe-field > label.fe-range-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+}
+
+.floating-expression-settings .fe-field > small {
+    display: block;
+    margin: 0;
+    font-size: 0.78em;
+    line-height: 1.35;
+    opacity: 0.65;
+}
+
+.floating-expression-settings .fe-field > .text_pole,
+.floating-expression-settings .fe-field > select,
+.floating-expression-settings .fe-field > input[type="number"],
+.floating-expression-settings .fe-field > input[type="text"],
+.floating-expression-settings .fe-field > textarea {
+    width: 100%;
+    margin: 0;
+}
+
+.floating-expression-settings .fe-field > input[type="range"] {
+    width: 100%;
+    margin: 2px 0 0;
 }
 
 .floating-expression-settings .fe-range-header {
     display: flex;
-    justify-content: space-between;
     align-items: baseline;
+    justify-content: space-between;
     gap: 8px;
 }
 
 .floating-expression-settings .fe-range-header output {
+    flex: none;
     font-variant-numeric: tabular-nums;
     font-weight: 400;
     opacity: 0.8;
 }
 
-.floating-expression-settings input[type="range"] {
+.floating-expression-settings .fe-inline-row,
+.floating-expression-settings .fe-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+}
+
+.floating-expression-settings .fe-inline-row > * {
+    flex: 1 1 110px;
+    min-width: 0;
+}
+
+.floating-expression-settings .fe-action-row > * {
+    flex: 1 1 140px;
+    min-width: 0;
+}
+
+.floating-expression-settings .fe-action-row .menu_button,
+.floating-expression-settings .fe-button-block {
     width: 100%;
-    margin: 2px 0 0;
+    margin: 0;
+    justify-content: center;
+    gap: 6px;
+    padding: 5px 8px;
+    font-family: inherit;
+    font-size: 0.82em;
 }
 
-.floating-expression-settings #fe_fs_adjust_toggle.fe-active {
-    border-color: var(--SmartThemeQuoteColor, #e0b64f);
-    color: var(--SmartThemeQuoteColor, #e0b64f);
+.floating-expression-settings .fe-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-weight: 500;
+    font-size: 0.86em;
+    line-height: 1.35;
 }
 
-/* ---------- Effect status lines ---------- */
-.floating-expression-settings .fe-status {
-    margin: 4px 0 0;
-    font-size: 0.85em;
+.floating-expression-settings .fe-check input {
+    margin: 0 4px 0 0 !important;
+}
+
+.floating-expression-settings .fe-subblock {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding-top: 8px;
+    border-top: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.15)) 55%, transparent);
+}
+
+.floating-expression-settings .fe-subblock-title {
+    font-size: 0.82em;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.floating-expression-settings .fe-hint {
+    font-size: 0.78em;
+    line-height: 1.4;
+    opacity: 0.7;
+}
+
+.floating-expression-settings .fe-tag-help > small {
+    display: block;
+    font-size: 0.78em;
+    line-height: 1.35;
+    opacity: 0.65;
+}
+
+/* Disclosure rows */
+.floating-expression-settings .fe-disclosure {
+    margin-top: 9px;
+    padding-top: 7px;
+    border-top: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.15)) 55%, transparent);
+}
+
+.floating-expression-settings .fe-disclosure > summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 2px 0;
+    list-style: none;
+    font-size: 0.8em;
+    font-weight: 600;
+    line-height: 1.35;
+    opacity: 0.78;
+    cursor: pointer;
+    user-select: none;
+}
+
+.floating-expression-settings .fe-disclosure > summary::-webkit-details-marker {
+    display: none;
+}
+
+.floating-expression-settings .fe-disclosure > summary:hover {
+    opacity: 1;
+}
+
+.floating-expression-settings .fe-disclosure > summary:focus-visible,
+.floating-expression-settings .fe-section-head:focus-visible {
+    outline: 2px solid var(--SmartThemeQuoteColor, #e0b64f);
+    outline-offset: 1px;
+    border-radius: 6px;
+}
+
+.floating-expression-settings .fe-disclosure-body {
+    margin-top: 7px;
+}
+
+.floating-expression-settings .fe-chevron {
+    width: 9px;
+    font-size: 0.7em;
+    opacity: 0.7;
+    transition: transform 0.15s ease;
+}
+
+.floating-expression-settings details[open] > summary > .fe-chevron {
+    transform: rotate(90deg);
+}
+
+/* Detection section behaves like a top-level disclosure */
+.floating-expression-settings .fe-detection {
+    margin-top: 14px;
+}
+
+.floating-expression-settings .fe-section-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 3px 2px;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+    border-radius: 6px;
+}
+
+.floating-expression-settings .fe-section-head::-webkit-details-marker {
+    display: none;
+}
+
+.floating-expression-settings .fe-section-head:hover {
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 5%, transparent);
+}
+
+.floating-expression-settings .fe-section-head .fe-section-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.floating-expression-settings .fe-detection > .fe-card {
+    margin-top: 6px;
+}
+
+/* Badges and status */
+.floating-expression-settings .fe-badge {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 7px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 8%, transparent);
+    font-size: 0.72em;
+    font-weight: 600;
+    line-height: 1.6;
+    white-space: nowrap;
+    opacity: 0.85;
+}
+
+.floating-expression-settings .fe-badge::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
     opacity: 0.75;
 }
 
-.floating-expression-settings .fe-status.fe-warn {
+.floating-expression-settings .fe-badge-muted,
+.floating-expression-settings .fe-badge-off {
+    opacity: 0.6;
+}
+
+.floating-expression-settings .fe-badge-waiting {
+    opacity: 0.7;
+}
+
+.floating-expression-settings .fe-badge-active {
+    color: var(--SmartThemeQuoteColor, #e0b64f);
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor, #e0b64f) 15%, transparent);
+    border-color: color-mix(in srgb, var(--SmartThemeQuoteColor, #e0b64f) 30%, transparent);
+    opacity: 1;
+}
+
+.floating-expression-settings .fe-badge-warn {
+    color: var(--SmartThemeQuoteColor, #e0b64f);
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor, #e0b64f) 18%, transparent);
+    border-color: color-mix(in srgb, var(--SmartThemeQuoteColor, #e0b64f) 42%, transparent);
+    opacity: 1;
+}
+
+.floating-expression-settings .fe-status-detail {
+    display: none;
+    margin: 0;
+    font-size: 0.78em;
+    line-height: 1.4;
+    opacity: 0.7;
+}
+
+.floating-expression-settings .fe-status-detail.fe-show {
+    display: block;
+}
+
+.floating-expression-settings .fe-status-detail.fe-warn {
     opacity: 1;
     color: var(--SmartThemeQuoteColor, #e0b64f);
 }
 
-.floating-expression-settings .fe-parallax-actions {
-    margin: 6px 0;
-}
-
-.floating-expression-settings .fe-advanced {
-    margin: 8px 0;
-    padding: 0 8px;
-    border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.15));
+/* Icon buttons */
+.floating-expression-settings .fe-icon-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid transparent;
     border-radius: 6px;
-}
-
-.floating-expression-settings .fe-advanced > summary {
-    padding: 6px 0;
+    background: transparent;
+    color: var(--SmartThemeBodyColor);
+    font: inherit;
+    line-height: 1;
+    opacity: 0.62;
     cursor: pointer;
-    font-weight: 600;
 }
 
-.floating-expression-settings .fe-advanced[open] > summary {
-    margin-bottom: 4px;
+.floating-expression-settings .fe-icon-button:hover {
+    opacity: 1;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 8%, transparent);
+    border-color: var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.15));
+}
+
+.floating-expression-settings .fe-icon-button:focus-visible {
+    outline: 2px solid var(--SmartThemeQuoteColor, #e0b64f);
+    outline-offset: 1px;
+}
+
+.floating-expression-settings .fe-icon-button.fe-spinning i {
+    animation: fe-spin 0.5s ease;
+}
+
+@keyframes fe-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Disabled field groups */
+.floating-expression-settings .fe-field.fe-disabled {
+    opacity: 0.45;
+}
+
+.floating-expression-settings .fe-field.fe-disabled input {
+    cursor: not-allowed;
+}
+
+/* On-screen editor toggle */
+.floating-expression-settings #fe_fs_adjust_toggle.fe-active {
+    border-color: var(--SmartThemeQuoteColor, #e0b64f);
+    color: var(--SmartThemeQuoteColor, #e0b64f);
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor, #e0b64f) 10%, transparent);
+}
+
+.floating-expression-settings code {
+    font-family: monospace;
+    font-size: 0.95em;
 }
 
 /* ---------- Floating container (shared) ---------- */
