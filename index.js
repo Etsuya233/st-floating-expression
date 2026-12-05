@@ -116,7 +116,7 @@ const DEFAULT_SETTINGS = {
             maxShift: 8,               // viewport percent of slide at full tilt
             inputRange: 20,            // device tilt that reaches full tilt
             deadzone: 1,               // device tilt ignored around the neutral pose
-            smoothing: 0.12,           // easing per frame, lower is slower
+            smoothing: 0.06,           // easing per frame, lower is slower
             glide: 0.7,                // 0 follows closely, 1 coasts before settling
             perspective: 1200,         // pixels, larger is flatter
             zoomCompensation: 1.35,    // scale, hides the gaps opened by the movement

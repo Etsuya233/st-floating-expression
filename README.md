@@ -161,10 +161,10 @@ source; the pointer source maps the absolute mouse position, so it stays put.
 of it. `Max drift` is how far the image slides, as a percent of the viewport,
 and `Max rotation` is how far it leans while it slides. `Glide` is the
 inertia: the sprite gathers speed behind the device, carries on after it
-stops, and coasts a little past the target. The glide is a share of the slide,
-so a longer `Max drift` is what makes it read on screen; at 8 percent the
-sprite is a little over halfway when the hand stops, and covers the rest in
-about a tenth of a second.
+stops, and coasts a little past the target. A longer `Max drift` makes the
+movement easier to see. The defaults (`Smoothing` 0.06, `Glide` 0.7 and
+`Max drift` 8 percent) settle to within about 5 percent of the target in
+roughly a second after a sudden change in the target.
 
 **Advanced tuning** holds the saturation distance (`Full effect at`), the
 `Dead zone` around the neutral pose, `Smoothing`, the `Perspective` distance,
