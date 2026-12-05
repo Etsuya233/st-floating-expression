@@ -1116,11 +1116,6 @@ function updateParallaxStatus() {
             badge = 'Waiting';
             tone = 'waiting';
             detail = 'Waiting for sensor readings.';
-        } else if (status.flatPose) {
-            badge = 'Hold upright';
-            tone = 'warn';
-            detail = 'The device is lying almost flat, hold it upright.';
-            warning = true;
         } else if (status.recentring) {
             badge = 'Recentring';
             tone = 'active';
