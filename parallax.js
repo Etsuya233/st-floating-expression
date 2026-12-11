@@ -75,11 +75,13 @@ let latestPose = null;
 let latestOrientation = null;
 /** Kept in device axes for removing gravity from acceleration readings. */
 let latestGravity = null;
-/** Posture the stillness timer is measured against. */
+/** Full orientation, or device-frame gravity, at the last detected movement. */
 let stillAnchor = null;
 let anchorTime = 0;
 /** Wakes the loop once the stillness delay has passed. */
 let wakeUpTimer = null;
+/** Fades the remaining slide during a large-angle recenter. */
+let recenterWeight = 1;
 
 /** Target tilt in [-1, 1] per axis, before the impulse, scaled by intensity. */
 const raw = { x: 0, y: 0 };
@@ -285,7 +287,7 @@ function onDeviceOrientation(event) {
         stillAnchor = null;
     }
     latestOrientation = orientation;
-    trackStillness(latestPose);
+    trackStillness();
     updateTiltTarget();
     requestTick();
 }
@@ -302,18 +304,21 @@ function stillnessMs() {
     return stillAnchor ? performance.now() - anchorTime : 0;
 }
 
-/**
- * Notes the current posture, restarting the stillness timer when the device
- * has moved away from the anchor.
- *
- * The reading is compared against an anchor rather than against the previous
- * sample, so sensor noise cannot pass the threshold on its own.
- * @param {{x: number, y: number, z: number}} pose
- */
-function trackStillness(pose) {
-    if (!stillAnchor || angleBetween(stillAnchor, pose) > readParams().recenterThreshold) {
-        stillAnchor = pose;
+function postureAngle(from, to) {
+    if (!to.normal) return angleBetween(from, to);
+
+    // The relative rotation's trace measures the whole turn, including
+    // rotations in the screen plane that leave its normal unchanged.
+    const trace = dot(from.right, to.right) + dot(from.up, to.up) + dot(from.normal, to.normal);
+    return toDeg(Math.acos(clamp((trace - 1) / 2, -1, 1)));
+}
+
+function trackStillness() {
+    const posture = latestOrientation ?? latestPose;
+    if (!stillAnchor || postureAngle(stillAnchor, posture) > readParams().recenterThreshold) {
+        stillAnchor = posture;
         anchorTime = performance.now();
+        recenterWeight = 1;
     }
 }
 
@@ -327,6 +332,10 @@ function recenterFinishAngle() {
     return Math.max(SETTLE_ANGLE, readParams().deadzone || 0);
 }
 
+function turnFade(angle) {
+    return clamp((FADE_TURN_END - angle) / (FADE_TURN_END - FADE_TURN_START), 0, 1);
+}
+
 /**
  * Drifts the neutral pose towards the current posture once the device has
  * been held still long enough. The tilt is measured against the neutral
@@ -337,11 +346,21 @@ function recenterFinishAngle() {
 function adaptNeutral(params, delta) {
     if (!isAdapting()) return;
 
-    if (angleBetween(neutral, latestPose) >= FADE_TURN_END) {
+    const angle = angleBetween(neutral, latestPose);
+    if (angle >= FADE_TURN_END) {
         neutral = latestPose;
     } else {
-        const weight = 1 - Math.exp(-delta / (Math.max(0.1, params.recenterTime) * 1000));
-        neutral = nlerp(neutral, latestPose, weight);
+        const decay = Math.exp(-delta / (Math.max(0.1, params.recenterTime) * 1000));
+        if (latestOrientation && (angle > FADE_TURN_START || recenterWeight < 1)) {
+            // Moving the reference reduces the angle and would lift the
+            // fade. Start from the visible offset and taper it to zero.
+            recenterWeight = Math.min(recenterWeight, turnFade(angle)) * decay;
+        }
+        neutral = nlerp(neutral, latestPose, 1 - decay);
+        if (recenterWeight < 1 && angleBetween(neutral, latestPose) <= recenterFinishAngle()) {
+            neutral = latestPose;
+            recenterWeight = 1;
+        }
     }
 
     updateTiltTarget();
@@ -396,7 +415,7 @@ function updateTiltTarget() {
         const screen = toScreenAxis({ x: -dot(right, neutral), y: -dot(up, neutral) }, angle);
         const length = Math.hypot(screen.x, screen.y);
         const turn = toDeg(Math.atan2(length, dot(normal, neutral)));
-        const weight = clamp((FADE_TURN_END - turn) / (FADE_TURN_END - FADE_TURN_START), 0, 1);
+        const weight = Math.min(turnFade(turn), recenterWeight);
         const degreesPerUnit = length > 1e-8 ? turn / length : 0;
         raw.x = normalizeTilt(screen.x * degreesPerUnit, params) * params.intensity * weight;
         raw.y = normalizeTilt(-screen.y * degreesPerUnit, params) * params.intensity * weight;
@@ -659,6 +678,7 @@ function resetInput() {
     neutral = latestPose = latestOrientation = latestGravity = null;
     stillAnchor = null;
     anchorTime = 0;
+    recenterWeight = 1;
     raw.x = raw.y = 0;
     flatWeight = 1;
     resetMotionExtras();
@@ -719,7 +739,7 @@ export function recenterParallax() {
     if (!running || !latestPose) return;
     neutral = latestPose;
     stillAnchor = null;
-    trackStillness(latestPose);
+    trackStillness();
     updateTiltTarget();
     requestTick();
 }

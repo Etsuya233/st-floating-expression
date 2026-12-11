@@ -95,6 +95,37 @@ test('an upright turn counts as movement and recenters after it stops', t => {
     assert.ok(Math.abs(getParallaxTilt().x) < 0.01);
 });
 
+test('rotating the phone in the screen plane restarts the recenter delay', t => {
+    const { orient, advance } = start(t);
+    orient(0, 0, 0);
+    orient(0, 20, 0);
+    advance(1400);
+    orient(90, 0, -20); // Same screen normal, with the phone rolled by 90°.
+    advance(150);
+    assert.equal(getParallaxStatus().recentring, false);
+    advance(1450);
+    assert.equal(getParallaxStatus().recentring, true);
+});
+
+test('automatic recentering after a large turn does not increase the offset', t => {
+    const { orient, advance } = start(t);
+    orient(0, 0, 0);
+    orient(0, 145, 0);
+    advance(1400);
+    const initial = Math.abs(getParallaxTilt().y);
+    assert.ok(initial > 0.05 && initial < 0.12, `initial offset: ${initial}`);
+
+    let peak = initial;
+    for (let i = 0; i < 18; i++) {
+        advance(50);
+        peak = Math.max(peak, Math.abs(getParallaxTilt().y));
+    }
+    assert.ok(peak <= initial + 0.01, `offset grew from ${initial} to ${peak}`);
+    assert.ok(Math.abs(getParallaxTilt().y) < initial * 0.75);
+    advance(6000);
+    assert.ok(Math.abs(getParallaxTilt().y) < 0.01);
+});
+
 test('the sampler recenters manually after a crossing of the sensor’s angle boundary', t => {
     const { orient, advance } = start(t, { autoRecenter: false });
     orient(0, 0, -89);
