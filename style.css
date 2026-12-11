@@ -65,13 +65,14 @@
 }
 
 .floating-expression-settings .fe-settings-tabs > button:focus-visible,
-.floating-expression-settings .fe-scene-thumbnail:focus-visible {
+.floating-expression-settings .fe-thumbnail:focus-visible {
     outline: 2px solid var(--SmartThemeQuoteColor, #e0b64f);
     outline-offset: 1px;
 }
 
 .floating-expression-settings [role="tabpanel"][hidden],
-.floating-expression-settings #fe_scene_panel [hidden] {
+.floating-expression-settings #fe_scene_panel [hidden],
+.floating-expression-settings #fe_sprite_pack_thumbnails[hidden] {
     display: none !important;
 }
 
@@ -228,12 +229,12 @@
     min-width: 0;
 }
 
-/* Scene assets and rule feedback */
-.floating-expression-settings .fe-scene-card-body {
+.floating-expression-settings .fe-section-card-body {
     margin-top: 0;
 }
 
-.floating-expression-settings .fe-scene-gallery {
+/* Asset galleries and feedback */
+.floating-expression-settings .fe-thumbnail-gallery {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr));
     gap: 8px;
@@ -242,14 +243,14 @@
     overflow: auto;
 }
 
-.floating-expression-settings .fe-scene-gallery:empty,
+.floating-expression-settings .fe-gallery-status:empty,
 .floating-expression-settings .fe-scene-feedback:empty,
 .floating-expression-settings #fe_scene_example[readonly] + #fe_scene_example_help,
 .floating-expression-settings #fe_scene_test_result:empty {
     display: none;
 }
 
-.floating-expression-settings .fe-scene-thumbnail {
+.floating-expression-settings .fe-thumbnail {
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -265,15 +266,15 @@
     cursor: pointer;
 }
 
-.floating-expression-settings .fe-scene-thumbnail:disabled {
+.floating-expression-settings .fe-thumbnail:disabled {
     cursor: default;
 }
 
-.floating-expression-settings .fe-scene-thumbnail:is(:enabled:hover, [aria-pressed="true"]) {
+.floating-expression-settings .fe-thumbnail:is(:enabled:hover, [aria-pressed="true"]) {
     border-color: var(--SmartThemeQuoteColor, #e0b64f);
 }
 
-.floating-expression-settings .fe-scene-thumbnail > img {
+.floating-expression-settings .fe-thumbnail > img {
     display: block;
     width: 100%;
     aspect-ratio: 16 / 9;
@@ -281,7 +282,8 @@
     border-radius: 3px;
 }
 
-.floating-expression-settings .fe-scene-thumbnail > span,
+.floating-expression-settings .fe-thumbnail > span,
+.floating-expression-settings .fe-gallery-status,
 .floating-expression-settings .fe-scene-feedback,
 .floating-expression-settings :is(#fe_scene_folder_status, #fe_scene_test_result) {
     overflow-wrap: anywhere;
@@ -291,6 +293,26 @@
     font-size: 0.82em;
     color: var(--SmartThemeQuoteColor, #ffbd80);
     opacity: 1;
+}
+
+.floating-expression-settings .fe-gallery-status.fe-warn {
+    color: var(--SmartThemeQuoteColor, #ffbd80);
+}
+
+.floating-expression-settings .fe-sprite-pack-cover {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    background-color: color-mix(in srgb, currentColor 5%, transparent);
+    border-radius: 3px;
+}
+
+.floating-expression-settings .fe-sprite-pack-cover > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
 
 /* Fields */
@@ -689,7 +711,7 @@
     -webkit-backdrop-filter: blur(8px);
 }
 
-/* ---------- Fullscreen quick controls ---------- */
+/* ---------- Quick controls ---------- */
 /* Keep the wand available when Floating Expression is its only menu item. */
 body:has(#fe-quick-menu-item:not([hidden])) #extensionsMenuButton {
     display: flex !important;
@@ -750,13 +772,27 @@ body:has(#fe-quick-menu-item:not([hidden])) #extensionsMenuButton {
     visibility: hidden;
 }
 
+#fe-quick-panel > label {
+    display: grid;
+    gap: 3px;
+    padding: 6px 8px;
+    min-width: 0;
+    font-size: 0.85em;
+}
+
+#fe-quick-sprite-pack {
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+}
+
 #fe-quick-toggle:focus-visible,
 #fe-quick-panel > button:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: -2px;
 }
 
-:is(#fe-quick-menu-item, #fe-quick-panel)[hidden] {
+:is(#fe-quick-menu-item, #fe-quick-panel, #fe-quick-panel > button)[hidden] {
     display: none !important;
 }
 

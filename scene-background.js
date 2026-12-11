@@ -353,6 +353,13 @@ export function initSceneBackground({ getSettings, saveSettings, getContext, get
         controls('folder_status').text(status);
 
         const files = filenames();
+        const thumbnails = controls('thumbnails').prop('hidden', !files.length)[0];
+        if (thumbnails.open) renderThumbnails($gallery, files);
+        else if (!files.length) $gallery.empty();
+        validateDraft();
+    }
+
+    function renderThumbnails($gallery, files) {
         if ($gallery.children().length !== files.length || Array.from($gallery.children()).some(
             (button, index) => button.dataset.filename !== files[index],
         )) {
@@ -369,7 +376,7 @@ export function initSceneBackground({ getSettings, saveSettings, getContext, get
                 label.textContent = filename;
                 const button = document.createElement('button');
                 button.type = 'button';
-                button.className = 'fe-scene-thumbnail';
+                button.className = 'fe-thumbnail';
                 button.dataset.filename = filename;
                 button.append(image, label);
                 $gallery.append(button);
@@ -379,7 +386,6 @@ export function initSceneBackground({ getSettings, saveSettings, getContext, get
             this.disabled = !canRender();
             this.setAttribute('aria-pressed', String(this.dataset.filename === preview));
         });
-        validateDraft();
     }
 
     function endPreview() {
@@ -618,7 +624,10 @@ export function initSceneBackground({ getSettings, saveSettings, getContext, get
     });
     controls('unbind').on('click', () => selectFolder(''));
     controls('exit_preview').on('click', endPreview);
-    controls('gallery').on('click', '.fe-scene-thumbnail', function () {
+    controls('thumbnails').on('toggle', function () {
+        if (this.open) renderThumbnails(controls('gallery'), filenames());
+    });
+    controls('gallery').on('click', '.fe-thumbnail', function () {
         if (!canUseFolder() || !filenames().includes(this.dataset.filename)) return;
         preview = this.dataset.filename;
         showLoadError(null);

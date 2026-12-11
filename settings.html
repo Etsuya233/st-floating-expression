@@ -23,6 +23,33 @@
             </div>
 
             <div id="fe_expression_panel" role="tabpanel" aria-labelledby="fe_expression_tab">
+                <section class="fe-section" aria-labelledby="fe_sprite_packs_heading">
+                    <h3 id="fe_sprite_packs_heading" class="fe-section-title">Sprite packs</h3>
+                    <div class="fe-card">
+                        <div class="fe-card-body fe-section-card-body">
+                            <div class="fe-field">
+                                <label for="fe_sprite_pack_select">Sprite pack for this chat</label>
+                                <select id="fe_sprite_pack_select" class="text_pole" disabled></select>
+                            </div>
+                            <form id="fe_sprite_pack_form" class="fe-nested-body">
+                                <div class="fe-field">
+                                    <label for="fe_sprite_pack_folder">Sprite folder name</label>
+                                    <input id="fe_sprite_pack_folder" class="text_pole" type="text" placeholder="e.g. alice-v4" autocomplete="off" spellcheck="false" aria-describedby="fe_sprite_pack_status" required />
+                                    <small id="fe_sprite_pack_status" class="fe-gallery-status" role="status"></small>
+                                </div>
+                                <div class="fe-action-row">
+                                    <button type="submit" class="menu_button">Add pack</button>
+                                </div>
+                            </form>
+                            <details id="fe_sprite_pack_thumbnails" class="fe-disclosure" hidden>
+                                <summary><i class="fa-solid fa-chevron-right fe-chevron" aria-hidden="true"></i> Pack thumbnails</summary>
+                                <div class="fe-disclosure-body">
+                                    <div id="fe_sprite_pack_gallery" class="fe-thumbnail-gallery" role="group" aria-label="Choose a sprite pack"></div>
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+                </section>
                 <div class="fe-mode-block">
                     <div class="fe-mode-label">Display mode</div>
                     <div class="fe-mode-switch" role="radiogroup" aria-label="Display mode">
@@ -680,7 +707,7 @@
                 <section class="fe-section" aria-labelledby="fe_scene_assets_heading">
                     <h3 id="fe_scene_assets_heading" class="fe-section-title">Scene assets</h3>
                     <div class="fe-card">
-                        <div class="fe-card-body fe-scene-card-body">
+                        <div class="fe-card-body fe-section-card-body">
                             <div class="fe-field">
                                 <label for="fe_scene_folder">Folder for this chat</label>
                                 <select id="fe_scene_folder" class="text_pole" aria-describedby="fe_scene_folder_status" disabled>
@@ -688,7 +715,12 @@
                                 </select>
                                 <small id="fe_scene_folder_status" role="status"></small>
                             </div>
-                            <div id="fe_scene_gallery" class="fe-scene-gallery" role="group" aria-label="Preview scene backgrounds"></div>
+                            <details id="fe_scene_thumbnails" class="fe-disclosure" hidden>
+                                <summary><i class="fa-solid fa-chevron-right fe-chevron" aria-hidden="true"></i> Background thumbnails</summary>
+                                <div class="fe-disclosure-body">
+                                    <div id="fe_scene_gallery" class="fe-thumbnail-gallery" role="group" aria-label="Preview scene backgrounds"></div>
+                                </div>
+                            </details>
                             <div class="fe-action-row">
                                 <button id="fe_scene_copy_names" type="button" class="menu_button" disabled>Copy background names</button>
                                 <button id="fe_scene_unbind" type="button" class="menu_button" disabled>Remove folder binding</button>
@@ -702,7 +734,7 @@
                 <section class="fe-section" aria-labelledby="fe_scene_rule_heading">
                     <h3 id="fe_scene_rule_heading" class="fe-section-title">Background extraction rule</h3>
                     <div class="fe-card">
-                        <div class="fe-card-body fe-scene-card-body">
+                        <div class="fe-card-body fe-section-card-body">
                             <div class="fe-field">
                                 <label for="fe_scene_mode">Detection mode</label>
                                 <select id="fe_scene_mode" class="text_pole">
@@ -742,7 +774,7 @@
                 <section class="fe-section" aria-labelledby="fe_scene_test_heading">
                     <h3 id="fe_scene_test_heading" class="fe-section-title">Rule test</h3>
                     <div class="fe-card">
-                        <div class="fe-card-body fe-scene-card-body">
+                        <div class="fe-card-body fe-section-card-body">
                             <div class="fe-field">
                                 <label for="fe_scene_test_input">Reply to test</label>
                                 <textarea id="fe_scene_test_input" class="text_pole textarea_compact" rows="3" placeholder="Paste a reply with a scene tag"></textarea>

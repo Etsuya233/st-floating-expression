@@ -31,6 +31,7 @@ import {
 import { updateFullscreen } from './fullscreen.js';
 import { initQuickControls } from './quick-controls.js';
 import { DEFAULT_SCENE_RULE, initSceneBackground } from './scene-background.js';
+import { initSpritePacks } from './sprite-packs.js';
 
 // ── Constants ────────────────────────────────────────────────
 const EXTENSION_NAME = 'st-floating-expression';
@@ -52,6 +53,7 @@ const DEFAULT_SETTINGS = {
     streamDetection: true,
     streamDebounceMs: 300,
     fallbackExpression: '',
+    spritePacks: [],
 
     // Display mode: 'window' | 'fullscreen' | 'custom'
     displayMode: 'window',
@@ -171,7 +173,7 @@ const ADJUST_HANDLES = ['nw', 'ne', 'sw', 'se'];
 
 const reducedMotionMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
 // ── State ────────────────────────────────────────────────────
-/** @type {Map<string, {label: string, path: string}[]>} */
+/** @type {Map<string, Promise<{label: string, path: string}[] | null>>} */
 const spriteCache = new Map();
 
 let currentExpression = null;
@@ -180,6 +182,8 @@ let isOpacityToggled = false;
 let streamDebounceTimer = null;
 let sceneBackground = null;
 let quickControls = null;
+let spritePacks = null;
+let spriteRenderVersion = 0;
 
 /** Active pointer drag on the on-screen editor, or null when idle. */
 let adjustState = null;
@@ -277,6 +281,7 @@ function initSettings() {
         extension_settings[EXTENSION_NAME] = {};
     }
     mergeDefaults(extension_settings[EXTENSION_NAME], DEFAULT_SETTINGS);
+    if (!Array.isArray(getSettings().spritePacks)) getSettings().spritePacks = [];
     // The old Hide-tag checkbox never controlled anything; drop its stale key.
     delete getSettings().hideTag;
     migrateFullscreenSettings(getSettings());
@@ -484,9 +489,10 @@ function refreshFullscreen() {
     // Recent Chats uses #chat too, even though no conversation is open.
     const hasChat = !!getContext().chatId;
     const fullscreen = isFullscreen(settings.displayMode);
-    const active = !!holder && settings.enabled && fullscreen && hasChat;
-    updateFullscreen(holder, active ? getFullscreenChatSettings() : null, settings.fullscreen.chatFade);
-    quickControls?.setAvailable(active);
+    const active = !!holder && settings.enabled && hasChat;
+    const fullscreenActive = active && fullscreen;
+    updateFullscreen(holder, fullscreenActive ? getFullscreenChatSettings() : null, settings.fullscreen.chatFade);
+    quickControls?.setAvailable(active, fullscreenActive);
     if (fullscreen && !hasChat) hideHolder();
 }
 
@@ -562,6 +568,7 @@ function bindSettingsListeners() {
         if (getSettings().enabled) {
             detectAndRenderFromLastMessage();
         } else {
+            ++spriteRenderVersion;
             stopAdjusting();
             hideHolder();
         }
@@ -619,6 +626,7 @@ function bindSettingsListeners() {
         window.setTimeout(() => button.removeClass('fe-spinning'), 500);
 
         spriteCache.clear();
+        spritePacks?.refreshGallery();
         currentExpression = null;
         currentImageSrc = '';
         detectAndRenderFromLastMessage();
@@ -1463,27 +1471,31 @@ function buildHideTagRegex() {
 /**
  * Fetch the sprites list for a character folder from the server.
  * @param {string} folderName
- * @returns {Promise<{label: string, path: string}[]>}
+ * @returns {Promise<{label: string, path: string}[] | null>} Null means the request failed.
  */
-async function fetchSpritesList(folderName) {
-    if (spriteCache.has(folderName)) {
-        return spriteCache.get(folderName);
-    }
+function fetchSpritesList(folderName, { refresh = false } = {}) {
+    if (!refresh && spriteCache.has(folderName)) return spriteCache.get(folderName);
 
+    const request = requestSpritesList(folderName).then(sprites => {
+        if (!sprites?.length && spriteCache.get(folderName) === request) spriteCache.delete(folderName);
+        return sprites;
+    });
+    spriteCache.set(folderName, request);
+    return request;
+}
+
+async function requestSpritesList(folderName) {
     try {
         const resp = await fetch(`/api/sprites/get?name=${encodeURIComponent(folderName)}`, {
             headers: getRequestHeaders(),
         });
-        if (!resp.ok) {
-            console.warn(`[${EXTENSION_NAME}] Sprites fetch failed for "${folderName}":`, resp.status);
-            return [];
-        }
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const sprites = await resp.json();
-        spriteCache.set(folderName, sprites);
-        return sprites;
+        if (!Array.isArray(sprites)) throw new Error('Invalid sprite list');
+        return sprites.filter(sprite => typeof sprite?.label === 'string' && typeof sprite.path === 'string' && sprite.path);
     } catch (e) {
-        console.error(`[${EXTENSION_NAME}] Error fetching sprites:`, e);
-        return [];
+        console.warn(`[${EXTENSION_NAME}] Could not read sprites for "${folderName}":`, e);
+        return null;
     }
 }
 
@@ -1494,6 +1506,9 @@ async function fetchSpritesList(folderName) {
  */
 function resolveSpriteFolderName(message = null) {
     const context = getContext();
+    const selectedPack = spritePacks?.selectedFolder(context);
+    if (selectedPack) return selectedPack;
+    if (context.characterId === undefined && !context.groupId) return null;
 
     let avatarPath = '';
     if (context.groupId && message) {
@@ -1511,21 +1526,9 @@ function resolveSpriteFolderName(message = null) {
     return expressionOverride?.path || avatarFileName;
 }
 
-/**
- * Resolve a sprite image path for the given expression label.
- * @param {string} label
- * @param {object|null} message
- * @returns {Promise<string|null>}
- */
-async function resolveSprite(label, message = null) {
-    const context = getContext();
-    if (context.characterId === undefined && !context.groupId) return null;
-
-    const folderName = resolveSpriteFolderName(message);
-    if (!folderName) return null;
-
-    const sprites = await fetchSpritesList(folderName);
-    if (!sprites.length) return null;
+/** Find a sprite for a label, allowing the existing prefix match. */
+function findSprite(sprites, label) {
+    if (!sprites?.length) return null;
 
     // Exact match
     const match = sprites.find(s => s.label === label);
@@ -2208,15 +2211,12 @@ function applyAdjustDrag(e) {
  * @param {object|null} message
  */
 async function processMessage(text, message = null) {
+    const version = ++spriteRenderVersion;
     const s = getSettings();
     if (!s.enabled) return;
 
-    let label = detectExpression(text);
-
-    // Fallback
-    if (!label && s.fallbackExpression) {
-        label = s.fallbackExpression.trim().toLowerCase();
-    }
+    const fallback = s.fallbackExpression?.trim().toLowerCase();
+    let label = detectExpression(text) || fallback;
 
     if (!label) {
         hideHolder();
@@ -2225,19 +2225,18 @@ async function processMessage(text, message = null) {
         return;
     }
 
-    const imageSrc = await resolveSprite(label, message);
+    const folderName = resolveSpriteFolderName(message);
+    const sprites = folderName ? await fetchSpritesList(folderName) : null;
+    if (version !== spriteRenderVersion || !s.enabled) return;
+
+    let imageSrc = findSprite(sprites, label);
+    if (!imageSrc && fallback && label !== fallback) {
+        imageSrc = findSprite(sprites, fallback);
+        if (imageSrc) label = s.fallbackExpression;
+    }
     if (!imageSrc) {
-        // Try fallback if detected label didn't match
-        if (label !== s.fallbackExpression && s.fallbackExpression) {
-            const fallbackSrc = await resolveSprite(s.fallbackExpression.trim().toLowerCase(), message);
-            if (fallbackSrc) {
-                currentExpression = s.fallbackExpression;
-                ensureHolder();
-                setSprite(fallbackSrc);
-                showHolder();
-                return;
-            }
-        }
+        currentExpression = null;
+        currentImageSrc = '';
         hideHolder();
         return;
     }
@@ -2251,21 +2250,17 @@ async function processMessage(text, message = null) {
 /** Get the last non-user message text and process it */
 function detectAndRenderFromLastMessage() {
     const context = getContext();
-    if (!context.chat || !context.chat.length) {
-        hideHolder();
-        return;
-    }
-
-    const lastMsg = context.chat.slice().reverse().find(m =>
+    const lastMsg = context.chat?.slice().reverse().find(m =>
         !m.is_user && !m.is_system
     );
 
-    if (!lastMsg) {
+    if (!lastMsg && !spritePacks?.selectedFolder(context)) {
+        ++spriteRenderVersion;
         hideHolder();
         return;
     }
 
-    processMessage(lastMsg.mes || '', lastMsg);
+    void processMessage(lastMsg?.mes || '', lastMsg);
 }
 
 
@@ -2317,18 +2312,19 @@ function onStreamTokenReceived() {
 }
 
 function onChatChanged() {
+    ++spriteRenderVersion;
+    clearTimeout(streamDebounceTimer);
     quickControls?.onChatChanged();
+    spritePacks?.onChatChanged();
     stopAdjusting();
     spriteCache.clear();
     currentExpression = null;
     currentImageSrc = '';
     isOpacityToggled = false;
     refreshFullscreen();
+    hideHolder();
 
-    if (!getSettings().enabled) {
-        hideHolder();
-        return;
-    }
+    if (!getSettings().enabled) return;
 
     detectAndRenderFromLastMessage();
     void promptForMotionAccess();
@@ -2355,6 +2351,11 @@ jQuery(async () => {
         if (quickControls?.spriteHidden) stopAdjusting();
         syncSpriteMotion();
         applySpriteTransform();
+    });
+    spritePacks = initSpritePacks({
+        getContext, getSettings, saveSettings, fetchSpritesList,
+        onSelectionChanged: detectAndRenderFromLastMessage,
+        quickSelect: quickControls?.spritePackSelect,
     });
     ensureHolder();
     sceneBackground = initSceneBackground({

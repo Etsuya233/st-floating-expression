@@ -17,6 +17,10 @@ export function initQuickControls(onVisibilityChange) {
     `);
     document.body.insertAdjacentHTML('beforeend', `
         <div id="fe-quick-panel" class="options-content" role="group" aria-label="Floating Expression quick controls" hidden>
+            <label for="fe-quick-sprite-pack">
+                <span>Sprite pack</span>
+                <select id="fe-quick-sprite-pack" class="text_pole"></select>
+            </label>
             <button type="button" aria-pressed="true">
                 <i class="fa-solid fa-user" aria-hidden="true"></i>
                 <span>Character</span>
@@ -39,6 +43,7 @@ export function initQuickControls(onVisibilityChange) {
     const menuItem = document.getElementById('fe-quick-menu-item');
     const trigger = document.getElementById('fe-quick-toggle');
     const panel = document.getElementById('fe-quick-panel');
+    const spritePackSelect = document.getElementById('fe-quick-sprite-pack');
     const [character, background, chatMessages] = panel.querySelectorAll('button');
     let popper;
     let restoreScroll;
@@ -68,7 +73,7 @@ export function initQuickControls(onVisibilityChange) {
                 { name: 'computeStyles', options: { adaptive: false } },
             ],
         });
-        character.focus({ preventScroll: true });
+        spritePackSelect.focus({ preventScroll: true });
     });
 
     function closeOnOutsideInteraction(event) {
@@ -124,12 +129,14 @@ export function initQuickControls(onVisibilityChange) {
     }, { capture: true });
 
     return {
+        spritePackSelect,
         get spriteHidden() { return body.classList.contains(spriteHiddenClass); },
         get backgroundHidden() { return body.classList.contains(backgroundHiddenClass); },
-        setAvailable(available) {
+        setAvailable(available, fullscreen) {
             menuItem.hidden = !available;
-            if (available) return;
-            closePanel();
+            if (!available) closePanel();
+            for (const button of [character, background, chatMessages]) button.hidden = !fullscreen;
+            if (fullscreen) return;
             setChatHidden(false);
             const spriteChanged = setLayerHidden(character, spriteHiddenClass, false);
             const backgroundChanged = setLayerHidden(background, backgroundHiddenClass, false);

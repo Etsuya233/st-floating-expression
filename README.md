@@ -34,7 +34,7 @@ A [SillyTavern](https://github.com/SillyTavern/SillyTavern) extension that detec
 ## Usage
 
 1. Enable the extension in **Extensions** → **Floating Expression**
-2. Make sure your character has **sprite images** set up (via the Sprites / Expression Images feature)
+2. Use your character's existing **sprite images** or select a registered sprite pack
 3. Configure your AI's system prompt or jailbreak to include expression labels in its responses, for example:
    ```
    [expression：joy]
@@ -44,12 +44,24 @@ A [SillyTavern](https://github.com/SillyTavern/SillyTavern) extension that detec
 ### Settings Layout
 
 Use the tabs below the extension switch to configure expression sprites or scene
-backgrounds. The sprite tab starts with the display mode switch, followed by
-the cards for that mode, then **Motion**, and **Detection & tags**
+backgrounds. The sprite tab starts with the sprite pack and display mode controls,
+followed by the cards for that mode, then **Motion**. **Detection & tags**
 is collapsed at the bottom. Tuning options live inside each card's disclosure,
 so the common controls stay visible without opening anything. A status badge on
 each effect card shows whether it is active, waiting, or blocked, and reset
 actions sit quietly beside the card title.
+
+### Sprite packs
+
+In **Expression sprites**, enter the name of an existing folder under
+SillyTavern's `characters/` directory. For example, enter `alice-v4` for
+`characters/alice-v4/`. Once added, the pack is available in the **Sprite pack
+for this chat** dropdown, the collapsible **Pack thumbnails** gallery, and the
+**Floating Expression** entry in the Extensions wand.
+
+Choosing a pack remembers it for the current chat and rechecks the latest reply
+for an expression. Select **Follow chat character** to use the character's
+regular sprite folder or its configured Sprites override.
 
 ### Scene backgrounds
 
@@ -68,6 +80,9 @@ The background rule is shared across chats and can use a regex capture group
 or an HTML tag. Use the rule tester to check a sample reply against the chosen
 folder. A filename without its extension also works when it identifies exactly
 one image in that folder.
+
+Expand **Background thumbnails** to preview images in the selected folder.
+The folder selector and **End preview** are available while the gallery is collapsed.
 
 ### Fullscreen Chat Appearance
 
@@ -247,12 +262,13 @@ the whitespace around the label is ignored.
 
 ## Tests
 
-Expression detection, breathing and scene background matching have
+Expression detection, sprite pack rendering, breathing and scene background matching have
 dependency-free regression suites:
 
 ```
 node test-detection.mjs
 node test-breathing.mjs
+node --test test-sprite-packs.mjs
 node --test test-scene-background.mjs
 node --test test-parallax.mjs
 ```
