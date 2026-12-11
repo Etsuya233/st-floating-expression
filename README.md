@@ -128,8 +128,9 @@ the extension's **Scene backgrounds** tab.
 2. Turn on **Parallax** under **Motion**
 3. Grant the sensor access when the page asks for it. The extension offers it
    as a clickable notification each time a chat is opened, and **Grant access**
-   next to the status does the same thing. Then hold the device the way you
-   normally would and tap **Recenter** to set that pose as the neutral one
+   next to the status does the same thing. Hold the device normally. The
+   first reading sets the neutral pose. Tap **Recenter** to set it again
+   immediately.
 
 **Input** — `Auto` uses the sensors on touch devices and the mouse pointer on
 desktop, where there is no gyroscope to read. The pointer source follows the
@@ -153,14 +154,12 @@ on a table included, and it needs `Device motion`, the same permission the rest
 of the effect uses. The mouse has no such dimension: the pointer source maps
 its position, so the sprite simply goes where the cursor goes.
 
-**What the effect can and cannot do** — The sprite is a single flat image, so
-the effect moves and tilts that one image; it is not the part-by-part parallax
-of a Live2D model. The accelerometer sees two degrees of freedom: leaning the
-device left and right, and tipping it forwards and backwards. A turn about the
-vertical axis is invisible to it, which is where **Turn inertia** comes in:
-it adds a short kick while the device is turning fast and decays back.
-Carrying the device across a plane is a third kind of motion, read from the
-linear acceleration rather than from gravity.
+**Turning the device** — Parallax moves and tilts the sprite as a single image.
+With full orientation readings, turning around the vertical edge of the
+display moves the sprite sideways, including when the phone is resting on
+that edge. Turning around the horizontal edge moves it up or down. The
+effect falls back to gravity readings when heading is unavailable.
+**Turn inertia** adds a short kick during fast turns.
 
 **Recentring** — On by default. Once the posture has been steady for
 **Recenter after**, that posture becomes the new centre and the sprite eases
@@ -172,8 +171,9 @@ you want to hold a lean indefinitely. Recentring only applies to the sensor
 source; the pointer source maps the absolute mouse position, so it stays put.
 
 **Tuning** — `Intensity`, `Max drift`, `Max rotation` and `Glide` cover most
-of it. `Max drift` is how far the image slides, as a percent of the viewport,
-and `Max rotation` is how far it leans while it slides. `Glide` is the
+of it. `Max drift` sets the slide distance as a percent of the viewport's
+shorter side for motion input. The pointer uses each axis's viewport dimension.
+`Max rotation` is how far the image leans while it slides. `Glide` is the
 inertia: the sprite gathers speed behind the device, carries on after it
 stops, and coasts a little past the target. A longer `Max drift` makes the
 movement easier to see. The defaults (`Smoothing` 0.06, `Glide` 0.7 and
@@ -187,8 +187,8 @@ sprite tracks the device: lower values trail further behind and therefore
 glide longer. `Edge zoom` is the margin that keeps the slide from uncovering
 an edge, and it has to grow with `Max drift` and `Intensity`. If the sprite
 leans the wrong way for the way you hold the device, the two invert checkboxes
-fix that without any other change. The tilt fades out on its own while the
-device lies nearly flat, where the lean reading loses its direction. The reset
+fix that without any other change. When using gravity alone, the tilt fades
+while the device lies nearly flat. The reset
 icon in the **Parallax** card header puts every parallax value back to its
 default after a confirmation.
 
@@ -255,6 +255,7 @@ dependency-free regression suites:
 node test-detection.mjs
 node test-breathing.mjs
 node --test test-scene-background.mjs
+node --test test-parallax.mjs
 ```
 
 ## Requirements

@@ -217,8 +217,10 @@ export function initSceneBackground({ getSettings, saveSettings, getContext, get
         // Reserve space for spring overshoot without changing the crop during motion.
         const limit = Math.min(MAX_PARALLAX_DRIFT, drift * intensity * 1.25);
         // Clamp against the layer's own size, including when dvh differs from vh.
-        const x = `clamp(${-limit}%, ${-tilt.x * drift}vw, ${limit}%)`;
-        const y = `clamp(${-limit}%, ${-tilt.y * drift}vh, ${limit}%)`;
+        const xUnit = tilt.source === 'motion' ? 'vmin' : 'vw';
+        const yUnit = tilt.source === 'motion' ? 'vmin' : 'vh';
+        const x = `clamp(${-limit}%, ${-tilt.x * drift}${xUnit}, ${limit}%)`;
+        const y = `clamp(${-limit}%, ${-tilt.y * drift}${yUnit}, ${limit}%)`;
         // A centred scale supplies half the extra width and height on each side.
         const scale = 1 + (2 * limit + 0.4) / 100;
         layer.style.transform = `translate3d(${x}, ${y}, 0) scale(${scale})`;

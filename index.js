@@ -962,7 +962,7 @@ function getDisplayTilt({ invertX, invertY, swapAxes }) {
     if (!tilt) return null;
     const x = tilt.x * (invertX ? -1 : 1);
     const y = tilt.y * (invertY ? -1 : 1);
-    return swapAxes ? { x: y, y: x } : { x, y };
+    return swapAxes ? { x: y, y: x, source: tilt.source } : { x, y, source: tilt.source };
 }
 
 /** True when the sampler has something to move. */
@@ -1002,7 +1002,7 @@ function syncParallax() {
 function applyBackgroundParallax() {
     if (quickControls?.backgroundHidden || !sceneBackground?.hasLayer()) return;
     const p = getSettings().fullscreen.parallax;
-    // Edge zoom magnifies the sprite's translation in its transform list.
+    // Match the sprite's edge-zoom multiplier for either input source.
     const drift = p.backgroundDrift * p.maxShift * p.zoomCompensation;
     sceneBackground.setParallax(getDisplayTilt(p), drift, p.intensity);
 }
@@ -1674,6 +1674,13 @@ function applySpriteTransform() {
     const breath = getBreathingOffset();
     const parts = [];
 
+    if (tilt?.source === 'motion') {
+        // Keep the slide in screen coordinates, outside placement and lean.
+        // Include edge zoom explicitly to retain the usual slide distance.
+        const slide = p.maxShift * p.zoomCompensation;
+        parts.push(`translate3d(${(-tilt.x * slide).toFixed(3)}vmin, ${(-tilt.y * slide).toFixed(3)}vmin, 0)`);
+    }
+
     if (tilt) {
         parts.push(`perspective(${p.perspective}px)`);
     }
@@ -1696,7 +1703,9 @@ function applySpriteTransform() {
     if (tilt) {
         // The sprite leans with the device while drifting the other way.
         const { x, y } = tilt;
-        parts.push(`translate3d(${(-x * p.maxShift).toFixed(3)}vw, ${(-y * p.maxShift).toFixed(3)}vh, 0)`);
+        if (tilt.source === 'pointer') {
+            parts.push(`translate3d(${(-x * p.maxShift).toFixed(3)}vw, ${(-y * p.maxShift).toFixed(3)}vh, 0)`);
+        }
         parts.push(`rotateX(${(y * p.maxAngle).toFixed(3)}deg) rotateY(${(x * p.maxAngle).toFixed(3)}deg)`);
     }
 

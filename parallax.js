@@ -5,11 +5,9 @@
 // normalised tilt in [-1, 1] per axis. The renderer decides what
 // that tilt means in CSS.
 //
-// The accelerometer only sees two degrees of freedom: leaning the
-// device left or right, and tipping it forwards or backwards.
-// Rotation about the gravity axis (turning the device to face left
-// or right) is invisible to it, so the gyroscope is layered on top
-// as a decaying impulse.
+// Full orientation readings track where the screen points. The tilt
+// follows the screen axes even as the device changes posture. When
+// heading is unavailable, gravity still provides a basic tilt input.
 //
 // The neutral pose can follow the device as well: held still for a
 // while, the current posture becomes the new centre, so the sprite
@@ -52,6 +50,9 @@ const PAN_FADE = 0.12;
 const TILT_RANGE_MARGIN = 1;
 /** Gravity component at which the device counts as lying flat. */
 const FLAT_GRAVITY = 0.94;
+/** Fade very large turns out before the screen faces the opposite way. */
+const FADE_TURN_START = 90;
+const FADE_TURN_END = 150;
 /** Posture difference below which the neutral pose snaps onto the reading. */
 const SETTLE_ANGLE = 0.05;
 
@@ -68,12 +69,12 @@ let resolvedSource = null;
 /** 'unknown' | 'granted' | 'denied' */
 let permission = 'unknown';
 
-/** Device-frame gravity of the neutral pose, captured on the first reading. */
+/** Reference screen normal, or device-frame gravity in fallback mode. */
 let neutral = null;
-/** Device-frame gravity of the most recent reading. */
-let latest = null;
-/** Whether an orientation reading has arrived since the last start. */
-let sawSensorData = false;
+let latestPose = null;
+let latestOrientation = null;
+/** Kept in device axes for removing gravity from acceleration readings. */
+let latestGravity = null;
 /** Posture the stillness timer is measured against. */
 let stillAnchor = null;
 let anchorTime = 0;
@@ -161,7 +162,7 @@ export function getParallaxStatus() {
         supported: deviceOrientationAvailable(),
         secure: window.isSecureContext,
         needsPermission: permissionRequired(),
-        hasSensorData: sawSensorData,
+        hasSensorData: latestPose !== null,
         flatPose: flatWeight < 0.5,
         recentring: running && isAdapting(),
         reducedMotion: reducedMotion.matches,
@@ -169,12 +170,12 @@ export function getParallaxStatus() {
 }
 
 /**
- * @returns {{x: number, y: number}|null} Current tilt after the spring, null
- *   while stopped
+ * @returns {{x: number, y: number, source: 'motion'|'pointer'}|null} Current
+ *   tilt after the spring, null while stopped
  */
 export function getParallaxTilt() {
     if (!running) return null;
-    return { x: tilt.x, y: tilt.y };
+    return { x: tilt.x, y: tilt.y, source: resolvedSource };
 }
 
 /**
@@ -235,20 +236,17 @@ function toScreenAxis(vector, angle) {
 }
 
 /**
- * Direction of gravity in the device frame. The device reaches the
- * world through Rz(alpha) Rx(beta) Ry(gamma), and world gravity is
- * (0, 0, -1) with Z pointing up, so the device-frame vector is that
- * rotation transposed.
- * @param {DeviceOrientationEvent} event
- * @returns {{x: number, y: number, z: number}}
+ * Columns of Rz(alpha) Rx(beta) Ry(gamma): the device's right, up and
+ * outward axes expressed in the sensor's reference frame.
  */
-function gravityInDevice(event) {
-    const beta = toRad(event.beta || 0);
-    const gamma = toRad(event.gamma || 0);
+function orientationBasis(alpha, beta, gamma) {
+    const ca = Math.cos(alpha), sa = Math.sin(alpha);
+    const cb = Math.cos(beta), sb = Math.sin(beta);
+    const cg = Math.cos(gamma), sg = Math.sin(gamma);
     return {
-        x: Math.cos(beta) * Math.sin(gamma),
-        y: -Math.sin(beta),
-        z: -Math.cos(beta) * Math.cos(gamma),
+        right: { x: ca * cg - sa * sb * sg, y: sa * cg + ca * sb * sg, z: -cb * sg },
+        up: { x: -sa * cb, y: ca * cb, z: sb },
+        normal: { x: ca * sg + sa * sb * cg, y: sa * sg - ca * sb * cg, z: cb * cg },
     };
 }
 
@@ -266,10 +264,29 @@ function normalizeTilt(degrees, params) {
 }
 
 function onDeviceOrientation(event) {
-    if (event.beta === null || event.gamma === null) return;
-    const gravity = gravityInDevice(event);
-    trackStillness(gravity);
-    applyGravity(gravity);
+    if (!Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) return;
+    const beta = toRad(event.beta);
+    const gamma = toRad(event.gamma);
+    const absolute = event.absolute === true;
+    const orientation = Number.isFinite(event.alpha)
+        ? { ...orientationBasis(toRad(event.alpha), beta, gamma), absolute }
+        : null;
+    latestGravity = {
+        x: Math.cos(beta) * Math.sin(gamma),
+        y: -Math.sin(beta),
+        z: -Math.cos(beta) * Math.cos(gamma),
+    };
+    latestPose = orientation?.normal ?? latestGravity;
+
+    // Readings with and without heading use different frames. The same
+    // applies when the browser switches between relative and absolute data.
+    if (!neutral || orientation?.absolute !== latestOrientation?.absolute) {
+        neutral = latestPose;
+        stillAnchor = null;
+    }
+    latestOrientation = orientation;
+    trackStillness(latestPose);
+    updateTiltTarget();
     requestTick();
 }
 
@@ -291,17 +308,11 @@ function stillnessMs() {
  *
  * The reading is compared against an anchor rather than against the previous
  * sample, so sensor noise cannot pass the threshold on its own.
- * @param {{x: number, y: number, z: number}} gravity
+ * @param {{x: number, y: number, z: number}} pose
  */
-function trackStillness(gravity) {
-    if (!stillAnchor) {
-        stillAnchor = gravity;
-        anchorTime = performance.now();
-        return;
-    }
-
-    if (angleBetween(stillAnchor, gravity) > readParams().recenterThreshold) {
-        stillAnchor = gravity;
+function trackStillness(pose) {
+    if (!stillAnchor || angleBetween(stillAnchor, pose) > readParams().recenterThreshold) {
+        stillAnchor = pose;
         anchorTime = performance.now();
     }
 }
@@ -326,14 +337,14 @@ function recenterFinishAngle() {
 function adaptNeutral(params, delta) {
     if (!isAdapting()) return;
 
-    if (angleBetween(neutral, latest) <= recenterFinishAngle()) {
-        neutral = latest;
+    if (angleBetween(neutral, latestPose) >= FADE_TURN_END) {
+        neutral = latestPose;
     } else {
-        const perFrame = 1 - Math.exp(-FRAME_MS / (Math.max(0.1, params.recenterTime) * 1000));
-        neutral = nlerp(neutral, latest, 1 - Math.pow(1 - perFrame, delta / FRAME_MS));
+        const weight = 1 - Math.exp(-delta / (Math.max(0.1, params.recenterTime) * 1000));
+        neutral = nlerp(neutral, latestPose, weight);
     }
 
-    applyGravity(latest);
+    updateTiltTarget();
 }
 
 /**
@@ -344,11 +355,11 @@ function adaptNeutral(params, delta) {
  * @returns {boolean}
  */
 function isAdapting() {
-    if (!neutral || !latest) return false;
+    if (!neutral || !latestPose) return false;
     const params = readParams();
     if (!params.autoRecenter) return false;
     if (stillnessMs() < params.recenterDelay) return false;
-    return angleBetween(neutral, latest) > recenterFinishAngle();
+    return angleBetween(neutral, latestPose) > recenterFinishAngle();
 }
 
 /**
@@ -362,10 +373,10 @@ function armRecenterWakeUp() {
         wakeUpTimer = null;
     }
 
-    if (!running || !neutral || !latest) return;
+    if (!running || !neutral || !latestPose) return;
     const params = readParams();
     if (!params.autoRecenter) return;
-    if (angleBetween(neutral, latest) <= recenterFinishAngle()) return;
+    if (angleBetween(neutral, latestPose) <= recenterFinishAngle()) return;
 
     const remaining = Math.max(0, params.recenterDelay - stillnessMs());
     wakeUpTimer = setTimeout(() => {
@@ -374,31 +385,39 @@ function armRecenterWakeUp() {
     }, remaining + FRAME_MS);
 }
 
-/**
- * Turns a device-frame gravity reading into the normalised target tilt.
- * @param {{x: number, y: number, z: number}} gravity
- */
-function applyGravity(gravity) {
-    if (!neutral) neutral = gravity;
-    latest = gravity;
-    sawSensorData = true;
-
+function updateTiltTarget() {
+    if (!latestPose) return;
     const angle = screenOrientationAngle();
-    const lean = toScreenAxis(gravity, angle);
+    const params = readParams();
+    if (latestOrientation) {
+        const { right, up, normal } = latestOrientation;
+        // Express the neutral normal in today's screen axes. Using the
+        // neutral axes here would swap directions after changing grip.
+        const screen = toScreenAxis({ x: -dot(right, neutral), y: -dot(up, neutral) }, angle);
+        const length = Math.hypot(screen.x, screen.y);
+        const turn = toDeg(Math.atan2(length, dot(normal, neutral)));
+        const weight = clamp((FADE_TURN_END - turn) / (FADE_TURN_END - FADE_TURN_START), 0, 1);
+        const degreesPerUnit = length > 1e-8 ? turn / length : 0;
+        raw.x = normalizeTilt(screen.x * degreesPerUnit, params) * params.intensity * weight;
+        raw.y = normalizeTilt(-screen.y * degreesPerUnit, params) * params.intensity * weight;
+        flatWeight = 1;
+        return;
+    }
+
+    const lean = toScreenAxis(latestGravity, angle);
     const neutralLean = toScreenAxis(neutral, angle);
 
     // asin() converts a change in the gravity direction into an angle,
     // which keeps the settings expressed in plain degrees of tilt.
     const leanDegrees = toDeg(Math.asin(clamp(lean.x - neutralLean.x, -1, 1)));
-    const pitchDegrees = toDeg(Math.asin(clamp(gravity.z - neutral.z, -1, 1)));
+    const pitchDegrees = toDeg(Math.asin(clamp(latestGravity.z - neutral.z, -1, 1)));
 
-    const params = readParams();
     raw.x = normalizeTilt(leanDegrees, params) * params.intensity;
     raw.y = normalizeTilt(pitchDegrees, params) * params.intensity;
 
     // Close to horizontal the lean reading loses its direction, so the
     // whole effect fades out over the last stretch before flat.
-    flatWeight = clamp((1 - Math.abs(gravity.z)) / (1 - FLAT_GRAVITY), 0, 1);
+    flatWeight = clamp((1 - Math.abs(latestGravity.z)) / (1 - FLAT_GRAVITY), 0, 1);
 }
 
 function onDeviceMotion(event) {
@@ -440,10 +459,10 @@ function updateLinearAccel(event, params) {
     const withGravity = event.accelerationIncludingGravity;
     let linear = declared;
 
-    if ((!linear || linear.x === null) && withGravity && latest) {
+    if ((!linear || linear.x === null) && withGravity && latestGravity) {
         linear = {
-            x: (withGravity.x || 0) + GRAVITY_ACCEL * latest.x,
-            y: (withGravity.y || 0) + GRAVITY_ACCEL * latest.y,
+            x: (withGravity.x || 0) + GRAVITY_ACCEL * latestGravity.x,
+            y: (withGravity.y || 0) + GRAVITY_ACCEL * latestGravity.y,
         };
     }
 
@@ -629,6 +648,35 @@ function step(now) {
 //  Lifecycle
 // =============================================================
 
+function resetMotionExtras() {
+    impulse.x = impulse.y = impulseTarget.x = impulseTarget.y = 0;
+    linearAccel.x = linearAccel.y = 0;
+    pan.x = pan.y = 0;
+    lastMotionTime = 0;
+}
+
+function resetInput() {
+    neutral = latestPose = latestOrientation = latestGravity = null;
+    stillAnchor = null;
+    anchorTime = 0;
+    raw.x = raw.y = 0;
+    flatWeight = 1;
+    resetMotionExtras();
+}
+
+function onVisibilityChange() {
+    if (!document.hidden) return;
+    // The sensor's reference frame may change while the page is suspended.
+    resetInput();
+    requestTick();
+}
+
+function onScreenOrientationChange() {
+    resetMotionExtras();
+    updateTiltTarget();
+    requestTick();
+}
+
 /**
  * @param {object} options
  * @param {() => object} options.params Reads the current tuning values
@@ -648,6 +696,9 @@ export function startParallax({ params, source, onFrame }) {
         if (permissionRequired() && permission !== 'granted') return false;
         window.addEventListener('deviceorientation', onDeviceOrientation);
         window.addEventListener('devicemotion', onDeviceMotion);
+        window.addEventListener('orientationchange', onScreenOrientationChange);
+        globalThis.screen?.orientation?.addEventListener?.('change', onScreenOrientationChange);
+        document.addEventListener('visibilitychange', onVisibilityChange);
     } else {
         document.addEventListener('pointermove', onPointerMove);
         document.documentElement.addEventListener('pointerleave', onPointerLeave);
@@ -655,19 +706,9 @@ export function startParallax({ params, source, onFrame }) {
 
     resolvedSource = wanted;
     running = true;
-    neutral = null;
-    latest = null;
-    stillAnchor = null;
-    anchorTime = 0;
-    sawSensorData = false;
-    raw.x = raw.y = 0;
-    impulse.x = impulse.y = impulseTarget.x = impulseTarget.y = 0;
+    resetInput();
     tilt.x = tilt.y = 0;
     tiltVel.x = tiltVel.y = 0;
-    linearAccel.x = linearAccel.y = 0;
-    pan.x = pan.y = 0;
-    lastMotionTime = 0;
-    flatWeight = 1;
 
     emitFrame(tilt);
     return true;
@@ -675,9 +716,11 @@ export function startParallax({ params, source, onFrame }) {
 
 /** Re-reads the neutral pose from the current orientation. */
 export function recenterParallax() {
-    if (!running || !latest) return;
-    neutral = latest;
-    applyGravity(latest);
+    if (!running || !latestPose) return;
+    neutral = latestPose;
+    stillAnchor = null;
+    trackStillness(latestPose);
+    updateTiltTarget();
     requestTick();
 }
 
@@ -687,6 +730,9 @@ export function stopParallax() {
     running = false;
     window.removeEventListener('deviceorientation', onDeviceOrientation);
     window.removeEventListener('devicemotion', onDeviceMotion);
+    window.removeEventListener('orientationchange', onScreenOrientationChange);
+    globalThis.screen?.orientation?.removeEventListener?.('change', onScreenOrientationChange);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
     document.removeEventListener('pointermove', onPointerMove);
     document.documentElement.removeEventListener('pointerleave', onPointerLeave);
 
@@ -699,19 +745,9 @@ export function stopParallax() {
     }
 
     resolvedSource = null;
-    neutral = null;
-    latest = null;
-    stillAnchor = null;
-    anchorTime = 0;
-    sawSensorData = false;
-    raw.x = raw.y = 0;
-    impulse.x = impulse.y = impulseTarget.x = impulseTarget.y = 0;
+    resetInput();
     tilt.x = tilt.y = 0;
     tiltVel.x = tiltVel.y = 0;
-    linearAccel.x = linearAccel.y = 0;
-    pan.x = pan.y = 0;
-    lastMotionTime = 0;
-    flatWeight = 1;
 
     emitFrame(tilt);
 }
