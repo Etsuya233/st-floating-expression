@@ -14,7 +14,7 @@ A [SillyTavern](https://github.com/SillyTavern/SillyTavern) extension that detec
 - **Manual Placement** — In Fullscreen mode, pick the **Manual** image fit to adjust the sprite's scale, offset, and rotation with sliders or directly on screen
 - **Motion Parallax** — Fullscreen supports device motion and mouse controls. The sprite glides as it moves and eases back to centre when the device is held still
 - **Breathing** — An idle breath for the sprite in Window and Fullscreen modes
-- **Sensor Permission Prompt** — Asks for the sensor permission through a clickable notification when a chat is opened, so the settings panel does not have to be opened first
+- **Sensor Permission Prompt** — Checks for an existing sensor grant when opening a chat and offers a clickable notification when the browser still needs your approval
 - **Sprite Resolution** — Automatically matches expression labels to character sprite images with exact and prefix-based fuzzy matching
 - **Crossfade Animation** — Smooth transitions between expression changes
 - **Click-to-Toggle Opacity** — Click the window to toggle between normal and reduced opacity
@@ -126,11 +126,10 @@ the extension's **Scene backgrounds** tab.
 
 1. Select **Fullscreen** as the display mode
 2. Turn on **Parallax** under **Motion**
-3. Grant the sensor access when the page asks for it. The extension offers it
-   as a clickable notification each time a chat is opened, and **Grant access**
-   next to the status does the same thing. Hold the device normally. The
-   first reading sets the neutral pose. Tap **Recenter** to set it again
-   immediately.
+3. Grant sensor access if prompted. The notification appears at most once per
+   page load, and **Grant access** next to the status is also available. Hold the
+   device normally. The first reading sets the neutral pose. Tap **Recenter** to
+   set it again immediately.
 
 **Input** — `Auto` uses the sensors on touch devices and the mouse pointer on
 desktop, where there is no gyroscope to read. The pointer source follows the
@@ -140,11 +139,10 @@ not shake the sprite.
 **Requirements** — Browsers only expose the sensors in a secure context, so
 the page has to be served over HTTPS (or opened on `localhost`). SillyTavern
 can do this with `ssl.enabled` in `config.yaml`, or by running behind a
-reverse proxy. iOS Safari also asks for permission once per page load: the
-extension offers it as a clickable notification when a chat is opened, because
-the click is the gesture the browser wants before it shows its dialog. The
-**Grant access** button in the panel is there for a second try, and the panel
-reports which of these is blocking the effect.
+reverse proxy. On iOS Safari, the extension uses any permission the browser
+still has for the site. When the browser needs to ask for access, clicking the
+notification or **Grant access** opens its permission dialog. The panel reports
+when access is blocked.
 
 **Carrying the device** — The sprite hangs on the screen like a weight. Moving
 the phone to one side leaves the sprite behind, and it swings back once the

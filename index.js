@@ -19,6 +19,7 @@ import {
     stopBreathing,
 } from './breathing.js';
 import {
+    checkMotionAccess,
     getParallaxStatus,
     getParallaxTilt,
     recenterParallax,
@@ -633,7 +634,7 @@ function bindSettingsListeners() {
         syncFullscreenChatControls();
         applyDisplayMode();
         sceneBackground?.onSettingsChanged();
-        if (getContext().chatId) promptForMotionAccess();
+        if (getContext().chatId) void promptForMotionAccess();
         saveSettings();
     });
     bindFullscreenChatControls();
@@ -1022,7 +1023,7 @@ function onParallaxChanged() {
 /**
  * Requests sensor access when the motion source is selected. Called from
  * user gestures only, since browsers require one for the permission prompt.
- * @param {boolean} force Ask even when the current state looks settled
+ * @param {boolean} force Allow an explicit request regardless of the selected input
  * @returns {Promise<string>|null}
  */
 function grantMotionAccessIfNeeded(force = false) {
@@ -1032,7 +1033,16 @@ function grantMotionAccessIfNeeded(force = false) {
     const status = getParallaxStatus();
     if (!status.needsPermission || status.permission === 'granted') return null;
 
-    return requestMotionAccess();
+    motionAccessRequest ??= requestMotionAccess().then(result => {
+        if (result === 'granted' && motionAccessToast) {
+            toastr.clear(motionAccessToast);
+            motionAccessToast = null;
+        }
+        return result;
+    }).finally(() => {
+        motionAccessRequest = null;
+    });
+    return motionAccessRequest;
 }
 
 /**
@@ -1042,8 +1052,6 @@ function grantMotionAccessIfNeeded(force = false) {
 async function grantMotionAccessWithFeedback() {
     const result = await grantMotionAccessIfNeeded(true);
     if (result === 'granted') {
-        // Granted from the panel here means the notification is already stale.
-        if (motionAccessToast) toastr.clear(motionAccessToast);
         toastr.success('Motion access granted.');
     } else if (result === 'insecure') {
         toastr.warning('Motion sensors need HTTPS or localhost.');
@@ -1059,24 +1067,38 @@ async function grantMotionAccessWithFeedback() {
 let motionAccessPromptOffered = false;
 /** The notification itself, while it is on screen. */
 let motionAccessToast = null;
+let motionAccessCheckPending = false;
+let motionAccessRequest = null;
 
-/**
- * Offers the sensor permission as a clickable notification, so the settings
- * panel does not have to be opened first. The click is the user gesture the
- * browser asks for before it shows its permission dialog.
- *
- * Offered once per page load, which is how long the permission lasts on
- * iOS Safari anyway.
- */
-function promptForMotionAccess() {
-    if (motionAccessPromptOffered) return;
-
+function shouldOfferMotionAccess() {
     const settings = getSettings();
     const p = settings.fullscreen.parallax;
-    if (!settings.enabled || !isFullscreen(settings.displayMode) || !p.enabled || resolveSource(p.source) !== 'motion') return;
+    if (!settings.enabled || !isFullscreen(settings.displayMode) || !p.enabled || resolveSource(p.source) !== 'motion') return false;
 
     const status = getParallaxStatus();
-    if (!status.needsPermission || status.permission === 'granted') return;
+    return status.secure && status.needsPermission && status.permission === 'unknown';
+}
+
+/**
+ * Offers a clickable reminder once per page when the browser still needs a
+ * user gesture to ask for sensor access.
+ */
+async function promptForMotionAccess() {
+    if (motionAccessPromptOffered || motionAccessCheckPending || !shouldOfferMotionAccess()) return;
+
+    motionAccessCheckPending = true;
+    try {
+        await checkMotionAccess();
+        if (motionAccessRequest) await motionAccessRequest;
+    } finally {
+        motionAccessCheckPending = false;
+    }
+
+    if (getParallaxStatus().permission !== 'unknown') {
+        onParallaxChanged();
+        return;
+    }
+    if (!shouldOfferMotionAccess()) return;
 
     motionAccessPromptOffered = true;
     motionAccessToast = toastr.info(
@@ -2309,7 +2331,7 @@ function onChatChanged() {
     }
 
     detectAndRenderFromLastMessage();
-    promptForMotionAccess();
+    void promptForMotionAccess();
 }
 
 // =============================================================
@@ -2388,7 +2410,7 @@ jQuery(async () => {
 
     // A chat restored on startup may have loaded before the events were bound.
     if (getContext().chat?.length) {
-        promptForMotionAccess();
+        void promptForMotionAccess();
     }
 
     console.log(`[${EXTENSION_NAME}] Extension loaded.`);

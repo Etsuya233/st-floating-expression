@@ -180,6 +180,38 @@ export function getParallaxTilt() {
     return { x: tilt.x, y: tilt.y, source: resolvedSource };
 }
 
+/** Reads a browser decision without triggering an authorization dialog. */
+export async function checkMotionAccess() {
+    if (permission !== 'unknown' || !window.isSecureContext || !permissionRequired()) return;
+
+    // WebKit can forward the chat-opening gesture to timers, but not through a MessagePort.
+    await new Promise(resolve => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = () => {
+            port1.close();
+            port2.close();
+            resolve();
+        };
+        port2.postMessage(null);
+    });
+
+    // Browsers using transient activation may still allow a dialog in the new task.
+    while (navigator.userActivation?.isActive && permission === 'unknown') {
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    if (permission !== 'unknown') return;
+
+    try {
+        const result = await window.DeviceOrientationEvent.requestPermission();
+        if (permission === 'unknown' && (result === 'granted' || result === 'denied')) {
+            permission = result;
+        }
+    } catch {
+        // A browser that needs a gesture to ask rejects with NotAllowedError.
+        // Keep the state unknown so the user can still request access explicitly.
+    }
+}
+
 /**
  * Asks the browser for sensor access. Must be called from a user
  * gesture on browsers that gate the sensors behind a permission
