@@ -15,6 +15,14 @@ function restoreScroll(chat, top, atBottom) {
     chat.scrollTop = atBottom ? chat.scrollHeight : top;
 }
 
+export function captureChatScroll() {
+    const chat = scene?.chat;
+    if (!chat) return null;
+    const { scrollTop } = chat;
+    const atBottom = isAtBottom(chat);
+    return () => restoreScroll(chat, scrollTop, atBottom);
+}
+
 function finishScrollRestore(snapshot) {
     if (pendingScrollRestore !== snapshot) return;
     pendingScrollRestore = undefined;

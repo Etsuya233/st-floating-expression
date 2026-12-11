@@ -28,6 +28,7 @@ import {
     stopParallax,
 } from './parallax.js';
 import { updateFullscreen } from './fullscreen.js';
+import { initQuickControls } from './quick-controls.js';
 import { DEFAULT_SCENE_RULE, initSceneBackground } from './scene-background.js';
 
 // ── Constants ────────────────────────────────────────────────
@@ -177,6 +178,7 @@ let currentImageSrc = '';
 let isOpacityToggled = false;
 let streamDebounceTimer = null;
 let sceneBackground = null;
+let quickControls = null;
 
 /** Active pointer drag on the on-screen editor, or null when idle. */
 let adjustState = null;
@@ -481,8 +483,9 @@ function refreshFullscreen() {
     // Recent Chats uses #chat too, even though no conversation is open.
     const hasChat = !!getContext().chatId;
     const fullscreen = isFullscreen(settings.displayMode);
-    const active = holder && settings.enabled && fullscreen && hasChat;
+    const active = !!holder && settings.enabled && fullscreen && hasChat;
     updateFullscreen(holder, active ? getFullscreenChatSettings() : null, settings.fullscreen.chatFade);
+    quickControls?.setAvailable(active);
     if (fullscreen && !hasChat) hideHolder();
 }
 
@@ -968,7 +971,9 @@ function shouldRunParallax() {
     if ($(`#${ADJUST_FRAME_ID}`).length) return false;
 
     const { backgroundDrift, maxShift, intensity } = getSettings().fullscreen.parallax;
-    if (backgroundDrift > 0 && maxShift > 0 && intensity > 0 && sceneBackground?.hasLayer()) return true;
+    if (backgroundDrift > 0 && maxShift > 0 && intensity > 0
+        && !quickControls?.backgroundHidden && sceneBackground?.hasLayer()) return true;
+    if (quickControls?.spriteHidden) return false;
 
     const holder = $('#floating-expression-holder');
     if (!holder.length || holder.hasClass('fe-hidden')) return false;
@@ -995,7 +1000,7 @@ function syncParallax() {
 }
 
 function applyBackgroundParallax() {
-    if (!sceneBackground?.hasLayer()) return;
+    if (quickControls?.backgroundHidden || !sceneBackground?.hasLayer()) return;
     const p = getSettings().fullscreen.parallax;
     // Edge zoom magnifies the sprite's translation in its transform list.
     const drift = p.backgroundDrift * p.maxShift * p.zoomCompensation;
@@ -1203,7 +1208,7 @@ function breathingAllowed() {
 
 /** True when the loop has a sprite to move. */
 function shouldRunBreathing() {
-    if (!breathingAllowed()) return false;
+    if (quickControls?.spriteHidden || !breathingAllowed()) return false;
     // The on-screen editor measures the sprite as it was placed, so leave the
     // breath out of it while the frame is open.
     if ($(`#${ADJUST_FRAME_ID}`).length) return false;
@@ -1965,6 +1970,10 @@ function startAdjusting() {
     const settings = getSettings();
     if (!settings.enabled || !isFullscreen(settings.displayMode)
         || getSpriteSettings(settings).objectFit !== 'manual') return;
+    if (quickControls?.spriteHidden) {
+        toastr.warning('Show the character in Floating Expression quick controls before adjusting it.');
+        return;
+    }
 
     const holder = $('#floating-expression-holder:not(.fe-hidden)');
     const img = holder.find('img.fe-sprite').not('.fe-sprite-leaving')[0];
@@ -2277,6 +2286,7 @@ function onStreamTokenReceived() {
 }
 
 function onChatChanged() {
+    quickControls?.onChatChanged();
     stopAdjusting();
     spriteCache.clear();
     currentExpression = null;
@@ -2309,7 +2319,12 @@ jQuery(async () => {
     loadSettingsUI();
     bindSettingsListeners();
 
-    // 4. Create holder
+    // 4. Create the quick controls and scene layers
+    quickControls = initQuickControls(() => {
+        if (quickControls?.spriteHidden) stopAdjusting();
+        syncSpriteMotion();
+        applySpriteTransform();
+    });
     ensureHolder();
     sceneBackground = initSceneBackground({
         getSettings,

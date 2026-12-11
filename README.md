@@ -71,6 +71,13 @@ one image in that folder.
 
 ### Fullscreen Chat Appearance
 
+While a chat is open in **Fullscreen**, use the layers button beside the
+Extensions wand to show or hide the character, scene background, and chat
+messages. Hidden layers keep following the conversation. **Chat messages** hides
+the message area contents while keeping the toolbar and composer available.
+Turn **Chat messages** back on to return to your reading position.
+These controls reset when you reload the page or leave Fullscreen.
+
 Select **Fullscreen** in the display mode switch. The sprite sits behind the
 native chat. Enable **Chat fade (visual novel)** in the **Scene & chat** card to
 have the chat surface fade in over the scene. The fade starts halfway through
