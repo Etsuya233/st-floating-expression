@@ -119,7 +119,7 @@ export function parseSceneCatalog(folderData, imageData) {
 }
 
 const METADATA_KEY = 'st-floating-expression-scene-folder';
-const MAX_PARALLAX_DRIFT = 16; // Percent of the scene viewport, per axis.
+const MAX_PARALLAX_DRIFT = 48; // Percent of the scene viewport, per axis.
 const MISSING_CATALOG = {
     404: 'unsupported',
     405: 'unsupported',
@@ -215,7 +215,7 @@ export function initSceneBackground({ getSettings, saveSettings, getContext, get
         }
 
         // Reserve space for spring overshoot without changing the crop during motion.
-        const limit = Math.min(MAX_PARALLAX_DRIFT, drift * intensity * 1.5);
+        const limit = Math.min(MAX_PARALLAX_DRIFT, drift * intensity * 1.25);
         // Clamp against the layer's own size, including when dvh differs from vh.
         const x = `clamp(${-limit}%, ${-tilt.x * drift}vw, ${limit}%)`;
         const y = `clamp(${-limit}%, ${-tilt.y * drift}vh, ${limit}%)`;
