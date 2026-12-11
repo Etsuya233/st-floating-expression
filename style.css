@@ -765,12 +765,6 @@ body.fe-quick-hide-background > .fe-scene-layer {
     visibility: hidden !important;
 }
 
-/* Preserve the chat layout and scroll space while suppressing its contents. */
-#chat.fe-quick-hide-messages > * {
-    opacity: 0 !important;
-    visibility: hidden !important;
-}
-
 /* ---------- Display Mode: Fullscreen ---------- */
 .fe-scene-layer {
     position: fixed;
@@ -870,6 +864,24 @@ body.fe-quick-hide-background > .fe-scene-layer {
     margin-top: var(--fe-vn-inset, 0px);
     overflow-anchor: none;
     background-color: transparent;
+}
+
+/* Suppress the chat visuals while preserving its layout and scroll space. */
+#sheld > #chat.fe-quick-hide-messages {
+    background-color: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+#chat.fe-quick-hide-messages > * {
+    opacity: 0 !important;
+    visibility: hidden !important;
+}
+
+#sheld:has(> #chat.fe-quick-hide-messages) > #fe-chat-surface,
+body:has(#sheld > #chat.fe-quick-hide-messages) #fe-chat-background-blur {
+    visibility: hidden;
 }
 
 /* Soften content crossing the scroll edge. The theme's surface stays behind it. */

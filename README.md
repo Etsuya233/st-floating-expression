@@ -74,8 +74,9 @@ one image in that folder.
 While a chat is open in **Fullscreen**, open the Extensions wand and select
 **Floating Expression** to show or hide the character, scene background, and chat
 messages. Hidden layers keep following the conversation. **Chat messages** hides
-the message area contents while keeping the toolbar and composer available.
-Turn **Chat messages** back on to return to your reading position.
+the messages, chat tint, and blur behind the messages while keeping the toolbar
+and composer available. Turn **Chat messages** back on to restore the chat
+appearance and return to your reading position.
 These controls reset when you reload the page or leave Fullscreen.
 
 Select **Fullscreen** in the display mode switch. The sprite sits behind the
