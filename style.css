@@ -696,10 +696,16 @@
     /* ST's narrow layout can collapse an inset-only layer around absolute images. */
     height: 100vh;
     height: 100dvh;
+    overflow: hidden;
     pointer-events: none;
 }
 
-.fe-scene-layer > .fe-scene-image {
+.fe-scene-motion {
+    position: absolute;
+    inset: 0;
+}
+
+.fe-scene-motion > .fe-scene-image {
     position: absolute;
     inset: 0;
     display: block;
@@ -711,12 +717,12 @@
     transition: opacity 0.25s ease;
 }
 
-.fe-scene-layer > .fe-scene-image-visible {
+.fe-scene-motion > .fe-scene-image-visible {
     opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .fe-scene-layer > .fe-scene-image {
+    .fe-scene-motion > .fe-scene-image {
         transition: none;
     }
 }

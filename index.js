@@ -114,6 +114,7 @@ const DEFAULT_SETTINGS = {
             intensity: 1,              // scales every tilt, 0 disables the motion
             maxAngle: 3,               // degrees of lean at full tilt
             maxShift: 8,               // viewport percent of slide at full tilt
+            backgroundDrift: 1.2,      // scene background drift relative to the sprite
             inputRange: 20,            // device tilt that reaches full tilt
             deadzone: 1,               // device tilt ignored around the neutral pose
             smoothing: 0.06,           // easing per frame, lower is slower
@@ -805,6 +806,7 @@ function bindSettingsListeners() {
         ['#fe_parallax_intensity', 'intensity', parseFloat],
         ['#fe_parallax_max_angle', 'maxAngle', parseFloat],
         ['#fe_parallax_max_shift', 'maxShift', parseFloat],
+        ['#fe_parallax_background_drift', 'backgroundDrift', parseFloat],
         ['#fe_parallax_input_range', 'inputRange', parseFloat],
         ['#fe_parallax_deadzone', 'deadzone', parseFloat],
         ['#fe_parallax_smoothing', 'smoothing', parseFloat],
@@ -895,6 +897,7 @@ function syncParallaxControls() {
     $('#fe_parallax_intensity').val(p.intensity);
     $('#fe_parallax_max_angle').val(p.maxAngle);
     $('#fe_parallax_max_shift').val(p.maxShift);
+    $('#fe_parallax_background_drift').val(p.backgroundDrift);
     $('#fe_parallax_input_range').val(p.inputRange);
     $('#fe_parallax_deadzone').val(p.deadzone);
     $('#fe_parallax_smoothing').val(p.smoothing);
@@ -919,6 +922,7 @@ function updateParallaxLabels() {
     $('#fe_parallax_intensity_value').text(`${p.intensity.toFixed(2)}×`);
     $('#fe_parallax_max_angle_value').text(`${p.maxAngle.toFixed(1)}°`);
     $('#fe_parallax_max_shift_value').text(`${p.maxShift.toFixed(1)}%`);
+    $('#fe_parallax_background_drift_value').text(`${p.backgroundDrift.toFixed(2)}×`);
     $('#fe_parallax_input_range_value').text(`${Math.round(p.inputRange)}°`);
     $('#fe_parallax_deadzone_value').text(`${p.deadzone.toFixed(1)}°`);
     $('#fe_parallax_smoothing_value').text(p.smoothing.toFixed(2));
@@ -950,10 +954,21 @@ function spriteZoom() {
     return getSettings().fullscreen.parallax.zoomCompensation;
 }
 
+function getDisplayTilt({ invertX, invertY, swapAxes }) {
+    const tilt = getParallaxTilt();
+    if (!tilt) return null;
+    const x = tilt.x * (invertX ? -1 : 1);
+    const y = tilt.y * (invertY ? -1 : 1);
+    return swapAxes ? { x: y, y: x } : { x, y };
+}
+
 /** True when the sampler has something to move. */
 function shouldRunParallax() {
     if (!parallaxAllowed()) return false;
     if ($(`#${ADJUST_FRAME_ID}`).length) return false;
+
+    const { backgroundDrift, maxShift, intensity } = getSettings().fullscreen.parallax;
+    if (backgroundDrift > 0 && maxShift > 0 && intensity > 0 && sceneBackground?.hasLayer()) return true;
 
     const holder = $('#floating-expression-holder');
     if (!holder.length || holder.hasClass('fe-hidden')) return false;
@@ -975,12 +990,21 @@ function syncParallax() {
         stopParallax();
     }
 
+    applyBackgroundParallax();
     updateParallaxStatus();
 }
 
-/** Per-frame hook: move the sprite, and keep the panel status honest. */
+function applyBackgroundParallax() {
+    if (!sceneBackground?.hasLayer()) return;
+    const p = getSettings().fullscreen.parallax;
+    // Edge zoom magnifies the sprite's translation in its transform list.
+    const drift = p.backgroundDrift * p.maxShift * p.zoomCompensation;
+    sceneBackground.setParallax(getDisplayTilt(p), drift, p.intensity);
+}
+
 function onParallaxFrame() {
     applySpriteTransform();
+    applyBackgroundParallax();
     updateParallaxStatus();
 }
 
@@ -1080,10 +1104,16 @@ function updateParallaxStatus() {
     let warning = false;
 
     if (p.enabled) {
-        if (!wantsMotion) {
+        const waiting = 'Waiting for a sprite or scene background in Fullscreen.';
+        if (status.reducedMotion && !p.ignoreReducedMotion) {
+            badge = 'Paused';
+            tone = 'warn';
+            detail = 'Your system asks for reduced motion.';
+            warning = true;
+        } else if (!wantsMotion) {
             badge = status.running ? 'Pointer' : 'Waiting';
             tone = status.running ? 'active' : 'waiting';
-            detail = status.running ? '' : 'Waiting for a sprite in Fullscreen.';
+            detail = status.running ? '' : waiting;
         } else if (!status.supported) {
             badge = 'No sensor';
             tone = 'warn';
@@ -1105,13 +1135,9 @@ function updateParallaxStatus() {
             detail = 'Motion access has not been granted for this page yet.';
             warning = true;
         } else if (!status.running) {
-            const paused = status.reducedMotion && !p.ignoreReducedMotion;
-            badge = paused ? 'Paused' : 'Waiting';
-            tone = paused ? 'warn' : 'waiting';
-            detail = paused
-                ? 'Your system asks for reduced motion.'
-                : 'Waiting for a sprite in Fullscreen.';
-            warning = paused;
+            badge = 'Waiting';
+            tone = 'waiting';
+            detail = waiting;
         } else if (!status.hasSensorData) {
             badge = 'Waiting';
             tone = 'waiting';
@@ -1639,7 +1665,7 @@ function applySpriteTransform() {
     const manual = isFullscreen(s.displayMode) && sprite.objectFit === 'manual';
     const placement = manual || usesSeparateSprite(s) ? sprite.transform : DEFAULT_SETTINGS.fullscreen.transform;
     const { x, y, rotation, scale: baseScale } = placement;
-    const tilt = isFullscreen(s.displayMode) ? getParallaxTilt() : null;
+    const tilt = isFullscreen(s.displayMode) ? getDisplayTilt(p) : null;
     const breath = getBreathingOffset();
     const parts = [];
 
@@ -1663,14 +1689,8 @@ function applySpriteTransform() {
     }
 
     if (tilt) {
-        // The sprite leans with the device while drifting the other way,
-        // which is what reads as looking at it from a slightly different
-        // spot. Axis swap and inversion are user-facing tuning.
-        let x = tilt.x * (p.invertX ? -1 : 1);
-        let y = tilt.y * (p.invertY ? -1 : 1);
-        if (p.swapAxes) {
-            [x, y] = [y, x];
-        }
+        // The sprite leans with the device while drifting the other way.
+        const { x, y } = tilt;
         parts.push(`translate3d(${(-x * p.maxShift).toFixed(3)}vw, ${(-y * p.maxShift).toFixed(3)}vh, 0)`);
         parts.push(`rotateX(${(y * p.maxAngle).toFixed(3)}deg) rotateY(${(x * p.maxAngle).toFixed(3)}deg)`);
     }
@@ -2296,6 +2316,7 @@ jQuery(async () => {
         saveSettings,
         getContext,
         getRequestHeaders,
+        onLayerChanged: syncParallax,
         setPrompt: (value, filter = null) => {
             setExtensionPrompt(`${EXTENSION_NAME}-scene`, value, extension_prompt_types.IN_CHAT, 0, false, undefined, filter);
         },

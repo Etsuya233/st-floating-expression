@@ -119,6 +119,7 @@ export function parseSceneCatalog(folderData, imageData) {
 }
 
 const METADATA_KEY = 'st-floating-expression-scene-folder';
+const MAX_PARALLAX_DRIFT = 16; // Percent of the scene viewport, per axis.
 const MISSING_CATALOG = {
     404: 'unsupported',
     405: 'unsupported',
@@ -151,7 +152,7 @@ async function readCatalog(getRequestHeaders) {
     }
 }
 
-export function initSceneBackground({ getSettings, saveSettings, getContext, getRequestHeaders, setPrompt }) {
+export function initSceneBackground({ getSettings, saveSettings, getContext, getRequestHeaders, setPrompt, onLayerChanged }) {
     const controls = id => $(`#fe_scene_${id}`);
     const $panel = $('#fe_settings_panel');
     const drawer = $panel.closest('.inline-drawer')[0];
@@ -197,11 +198,30 @@ export function initSceneBackground({ getSettings, saveSettings, getContext, get
     }
 
     function removeLayer() {
-        layer?.remove();
+        const previousLayer = layer;
+        previousLayer?.parentElement?.remove();
         layer = null;
         shownFilename = pendingFilename = null;
         imageVersion++;
         showLoadError(null);
+        if (previousLayer) onLayerChanged();
+    }
+
+    function setParallax(tilt, drift, intensity) {
+        if (!layer) return;
+        if (!tilt || drift <= 0 || intensity <= 0) {
+            layer.style.transform = '';
+            return;
+        }
+
+        // Reserve space for spring overshoot without changing the crop during motion.
+        const limit = Math.min(MAX_PARALLAX_DRIFT, drift * intensity * 1.5);
+        // Clamp against the layer's own size, including when dvh differs from vh.
+        const x = `clamp(${-limit}%, ${-tilt.x * drift}vw, ${limit}%)`;
+        const y = `clamp(${-limit}%, ${-tilt.y * drift}vh, ${limit}%)`;
+        // A centred scale supplies half the extra width and height on each side.
+        const scale = 1 + (2 * limit + 0.4) / 100;
+        layer.style.transform = `translate3d(${x}, ${y}, 0) scale(${scale})`;
     }
 
     function showFilename(filename) {
@@ -227,12 +247,16 @@ export function initSceneBackground({ getSettings, saveSettings, getContext, get
             if (version !== imageVersion) return;
             pendingFilename = null;
             if (!layer) {
+                const viewport = document.createElement('div');
+                viewport.className = 'fe-scene-layer';
+                viewport.setAttribute('aria-hidden', 'true');
                 layer = document.createElement('div');
-                layer.className = 'fe-scene-layer';
-                layer.setAttribute('aria-hidden', 'true');
+                layer.className = 'fe-scene-motion';
+                viewport.append(layer);
                 const hostBackground = document.getElementById('bg1');
-                if (hostBackground) hostBackground.after(layer);
-                else document.body.prepend(layer);
+                if (hostBackground) hostBackground.after(viewport);
+                else document.body.prepend(viewport);
+                onLayerChanged();
             }
             const previousImages = Array.from(layer.children);
             layer.append(image);
@@ -634,5 +658,6 @@ export function initSceneBackground({ getSettings, saveSettings, getContext, get
     return {
         onChatChanged, onSettingsChanged, beforeGeneration, onGeneration, onStreamToken,
         onGenerationStopped, onMessageReceived, onMessageChanged, applyHistory,
+        hasLayer: () => layer !== null, setParallax,
     };
 }

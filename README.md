@@ -110,6 +110,13 @@ small tilt. The movement also has weight, because the sprite is dragged along
 by a spring rather than pinned to the reading — it sets off a touch late,
 coasts on after the device stops, and settles instead of stopping dead.
 
+An active **Scene background** slides in the same direction as the sprite.
+**Background drift** defaults to `1.20×` the sprite's parallax slide and includes
+the effect of **Edge zoom**. Set it to `0×` to keep the scene still. The scene is
+cropped slightly while parallax is active to keep it filling the screen as it
+moves. This setting applies to scene images selected by a tag or previewed in
+the extension's **Scene backgrounds** tab.
+
 1. Select **Fullscreen** as the display mode
 2. Turn on **Parallax** under **Motion**
 3. Grant the sensor access when the page asks for it. The extension offers it

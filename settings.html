@@ -409,6 +409,16 @@
                                 <input id="fe_parallax_intensity" type="range" min="0" max="2" step="0.05" value="1" />
                             </div>
 
+                            <div class="fe-field">
+                                <label class="fe-range-header" for="fe_parallax_background_drift">
+                                    <span>Background drift</span>
+                                    <output id="fe_parallax_background_drift_value" for="fe_parallax_background_drift">1.20×</output>
+                                </label>
+                                <input id="fe_parallax_background_drift" type="range" min="0" max="2" step="0.05" value="1.2"
+                                    aria-describedby="fe_parallax_background_drift_help" />
+                                <small id="fe_parallax_background_drift_help">Changes how far scene backgrounds slide relative to the sprite. Set to 0 to keep them still.</small>
+                            </div>
+
                             <div id="fe_parallax_actions" class="fe-action-row" style="display: none;">
                                 <button id="fe_parallax_grant" type="button" class="menu_button menu_button_icon">
                                     <i class="fa-solid fa-mobile-screen-button"></i>
