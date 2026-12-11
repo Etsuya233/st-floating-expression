@@ -690,18 +690,21 @@
 }
 
 /* ---------- Fullscreen quick controls ---------- */
+/* Keep the wand available when Floating Expression is its only menu item. */
+body:has(#fe-quick-menu-item:not([hidden])) #extensionsMenuButton {
+    display: flex !important;
+}
+
 #fe-quick-toggle {
-    order: 5;
-    display: grid;
-    place-items: center;
-    width: var(--bottomFormBlockSize);
-    height: var(--bottomFormBlockSize);
-    padding: 0;
-    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px;
     border: 0;
     background: none;
-    color: inherit;
+    color: var(--SmartThemeBodyColor);
     font: inherit;
+    text-align: start;
     cursor: pointer;
     opacity: 0.7;
 }
@@ -753,7 +756,7 @@
     outline-offset: -2px;
 }
 
-:is(#fe-quick-toggle, #fe-quick-panel)[hidden] {
+:is(#fe-quick-menu-item, #fe-quick-panel)[hidden] {
     display: none !important;
 }
 

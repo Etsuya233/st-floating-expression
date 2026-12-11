@@ -2,15 +2,18 @@ import { Popper } from '../../../../lib.js';
 import { captureChatScroll } from './fullscreen.js';
 
 export function initQuickControls(onVisibilityChange) {
-    const composer = document.getElementById('leftSendForm');
+    const wandMenu = document.getElementById('extensionsMenu');
+    const wandButton = document.getElementById('extensionsMenuButton');
     const chatRegion = document.querySelector('#sheld > #chat');
-    if (!composer || !chatRegion) return null;
+    if (!wandMenu || !wandButton || !chatRegion) return null;
 
-    composer.insertAdjacentHTML('beforeend', `
-        <button id="fe-quick-toggle" type="button" title="Floating Expression quick controls"
-            aria-label="Floating Expression quick controls" aria-controls="fe-quick-panel" aria-expanded="false" hidden>
-            <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
-        </button>
+    wandMenu.insertAdjacentHTML('afterbegin', `
+        <div id="fe-quick-menu-item" class="extension_container" role="listitem" hidden>
+            <button id="fe-quick-toggle" type="button" aria-controls="fe-quick-panel" aria-expanded="false">
+                <i class="fa-solid fa-layer-group extensionsMenuExtensionButton" aria-hidden="true"></i>
+                <span>Floating Expression</span>
+            </button>
+        </div>
     `);
     document.body.insertAdjacentHTML('beforeend', `
         <div id="fe-quick-panel" class="options-content" role="group" aria-label="Floating Expression quick controls" hidden>
@@ -33,6 +36,7 @@ export function initQuickControls(onVisibilityChange) {
     `);
 
     const body = document.body;
+    const menuItem = document.getElementById('fe-quick-menu-item');
     const trigger = document.getElementById('fe-quick-toggle');
     const panel = document.getElementById('fe-quick-panel');
     const [character, background, chatMessages] = panel.querySelectorAll('button');
@@ -54,7 +58,7 @@ export function initQuickControls(onVisibilityChange) {
         }
         panel.hidden = false;
         trigger.setAttribute('aria-expanded', 'true');
-        popper = Popper.createPopper(trigger, panel, {
+        popper = Popper.createPopper(wandButton, panel, {
             placement: 'top-start',
             strategy: 'fixed',
             modifiers: [
@@ -116,14 +120,14 @@ export function initQuickControls(onVisibilityChange) {
         event.preventDefault();
         event.stopPropagation();
         closePanel();
-        trigger.focus({ preventScroll: true });
+        wandButton.focus({ preventScroll: true });
     }, { capture: true });
 
     return {
         get spriteHidden() { return body.classList.contains(spriteHiddenClass); },
         get backgroundHidden() { return body.classList.contains(backgroundHiddenClass); },
         setAvailable(available) {
-            trigger.hidden = !available;
+            menuItem.hidden = !available;
             if (available) return;
             closePanel();
             setChatHidden(false);

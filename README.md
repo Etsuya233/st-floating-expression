@@ -71,8 +71,8 @@ one image in that folder.
 
 ### Fullscreen Chat Appearance
 
-While a chat is open in **Fullscreen**, use the layers button beside the
-Extensions wand to show or hide the character, scene background, and chat
+While a chat is open in **Fullscreen**, open the Extensions wand and select
+**Floating Expression** to show or hide the character, scene background, and chat
 messages. Hidden layers keep following the conversation. **Chat messages** hides
 the message area contents while keeping the toolbar and composer available.
 Turn **Chat messages** back on to return to your reading position.
