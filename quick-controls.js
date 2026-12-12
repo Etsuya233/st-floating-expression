@@ -73,7 +73,6 @@ export function initQuickControls(onVisibilityChange) {
                 { name: 'computeStyles', options: { adaptive: false } },
             ],
         });
-        spritePackSelect.focus({ preventScroll: true });
     });
 
     function closeOnOutsideInteraction(event) {
