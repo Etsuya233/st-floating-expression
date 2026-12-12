@@ -133,6 +133,14 @@ ok('reports no offset while stopped', getBreathingOffset() === null);
 ok('takes a breath every 5s at a pace of 12', breathsOver({ ...PARAMS }, 20000) === 4);
 ok('takes a breath every 2s at a pace of 30', breathsOver({ ...PARAMS, rate: 30 }, 6000) === 3);
 
+let paints = 0;
+startBreathing({ params: () => PARAMS, onFrame: () => paints++ });
+stepFrames(4000);
+ok('limits idle redraws to 15 fps plus the initial paint', paints >= 59 && paints <= 62,
+    `paints in four seconds=${paints}`);
+stopBreathing();
+ok('releases the pending frame when stopped', pendingFrame === null);
+
 // The tuning values are read per frame rather than kept from the start, so a
 // slider drag is felt at once instead of at the end of the breath in progress.
 let lastOffset = null;

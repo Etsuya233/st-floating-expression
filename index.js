@@ -29,6 +29,7 @@ import {
     stopParallax,
 } from './parallax.js';
 import { updateFullscreen } from './fullscreen.js';
+import { observeMotionVisibility, setMotionTransform } from './motion-rendering.js';
 import { initQuickControls } from './quick-controls.js';
 import { DEFAULT_SCENE_RULE, initSceneBackground } from './scene-background.js';
 import { initSpritePacks } from './sprite-packs.js';
@@ -172,6 +173,7 @@ const ADJUST_TOOLBAR_ID = 'fe-adjust-toolbar';
 const ADJUST_HANDLES = ['nw', 'ne', 'sw', 'se'];
 
 const reducedMotionMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
+let motionPaused = false;
 // ── State ────────────────────────────────────────────────────
 /** @type {Map<string, Promise<{label: string, path: string}[] | null>>} */
 const spriteCache = new Map();
@@ -976,7 +978,7 @@ function getDisplayTilt({ invertX, invertY, swapAxes }) {
 
 /** True when the sampler has something to move. */
 function shouldRunParallax() {
-    if (!parallaxAllowed()) return false;
+    if (motionPaused || !parallaxAllowed()) return false;
     if ($(`#${ADJUST_FRAME_ID}`).length) return false;
 
     const { backgroundDrift, maxShift, intensity } = getSettings().fullscreen.parallax;
@@ -1238,7 +1240,7 @@ function breathingAllowed() {
 
 /** True when the loop has a sprite to move. */
 function shouldRunBreathing() {
-    if (quickControls?.spriteHidden || !breathingAllowed()) return false;
+    if (motionPaused || quickControls?.spriteHidden || !breathingAllowed()) return false;
     // The on-screen editor measures the sprite as it was placed, so leave the
     // breath out of it while the frame is open.
     if ($(`#${ADJUST_FRAME_ID}`).length) return false;
@@ -1596,7 +1598,7 @@ function applyDisplayMode() {
         zIndex: '',
         background: '',
     });
-    holder.find('img.fe-sprite').css({ 'object-fit': '', transform: '' });
+    holder.find('img.fe-sprite').css('object-fit', '').each((_, img) => setMotionTransform(img, ''));
     if (wasCustom && s.displayMode !== 'custom') {
         $('#fe-custom-css-tag').remove();
         holder.find('.fe-custom-content').remove();
@@ -1734,7 +1736,8 @@ function applySpriteTransform() {
         parts.push(`rotateX(${(y * p.maxAngle).toFixed(3)}deg) rotateY(${(x * p.maxAngle).toFixed(3)}deg)`);
     }
 
-    holder.find('img.fe-sprite').css('transform', parts.join(' '));
+    const transform = parts.join(' ');
+    holder.find('img.fe-sprite').each((_, img) => setMotionTransform(img, transform));
 }
 
 /** Set a sensible default position for windowed modes */
@@ -1896,6 +1899,9 @@ function setSprite(imageSrc) {
         const clone = img.clone();
         clone.addClass('fe-sprite-leaving').css('opacity', 1);
         holder.append(clone);
+        // Cloning an image does not copy its animation. Match the incoming
+        // sprite immediately, even when both motion loops are at rest.
+        applySpriteTransform();
         clone.animate({ opacity: 0 }, 250, function () {
             $(this).remove();
         });
@@ -2370,6 +2376,10 @@ jQuery(async () => {
     });
 
     // 5. Bind events
+    observeMotionVisibility(paused => {
+        motionPaused = paused;
+        syncSpriteMotion();
+    });
     eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
     eventSource.on(event_types.MESSAGE_UPDATED, onMessageUpdated);
     eventSource.on(event_types.MESSAGE_SWIPED, onMessageSwiped);

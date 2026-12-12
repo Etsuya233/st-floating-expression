@@ -1,3 +1,5 @@
+import { setMotionTransform } from './motion-rendering.js';
+
 const FILENAME_PLACEHOLDER = '{{filename}}';
 const DEFAULT_PATTERN = '\\[scene[：:]\\s*([^\\]\\r\\n]+?)\\s*\\]';
 const DEFAULT_EXAMPLE = `[scene：${FILENAME_PLACEHOLDER}]`;
@@ -210,7 +212,7 @@ export function initSceneBackground({ getSettings, saveSettings, getContext, get
     function setParallax(tilt, drift, intensity) {
         if (!layer) return;
         if (!tilt || drift <= 0 || intensity <= 0) {
-            layer.style.transform = '';
+            setMotionTransform(layer, '');
             return;
         }
 
@@ -223,7 +225,7 @@ export function initSceneBackground({ getSettings, saveSettings, getContext, get
         const y = `clamp(${-limit}%, ${-tilt.y * drift}${yUnit}, ${limit}%)`;
         // A centred scale supplies half the extra width and height on each side.
         const scale = 1 + (2 * limit + 0.4) / 100;
-        layer.style.transform = `translate3d(${x}, ${y}, 0) scale(${scale})`;
+        setMotionTransform(layer, `translate3d(${x}, ${y}, 0) scale(${scale})`);
     }
 
     function showFilename(filename) {

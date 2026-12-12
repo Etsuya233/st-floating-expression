@@ -211,6 +211,9 @@ default after a confirmation.
 In Window and Fullscreen modes, the sprite swells as it takes a
 breath, lifts a little on the way in, and settles back.
 Nothing about it follows the chat, so it keeps moving while the model is quiet.
+Idle breathing redraws at up to 15 frames per second. Parallax still follows
+motion independently. Both effects pause while the tab is hidden or the STE
+Phone dialog is open. Closing the phone resumes the effects you enabled.
 
 1. Turn on **Breathing** under **Motion**
 2. Set **Rate** (breaths per minute — 12 is a calm resting rate) and **Depth**
@@ -271,6 +274,7 @@ node test-breathing.mjs
 node --test test-sprite-packs.mjs
 node --test test-scene-background.mjs
 node --test test-parallax.mjs
+node --test test-motion-rendering.mjs
 ```
 
 ## Requirements

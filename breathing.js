@@ -26,15 +26,19 @@ const PERIOD_JITTER = 0.25;
 /** Longest frame the loop will believe in, in ms. A backgrounded tab stops
  *  delivering frames, and the breath should carry on rather than jump. */
 const MAX_FRAME_MS = 200;
+// A resting breath takes several seconds. Limit its redraws independently
+// of display refresh rate. Active parallax still samples the current phase.
+const PAINT_INTERVAL_MS = 1000 / 15;
 
 /** Reads the tuning values, supplied by the caller on start. */
 let readParams = () => ({});
-/** Hands the offset to the renderer, once per animation frame. */
+/** Hands the offset to the renderer at the breath's paint cadence. */
 let emitFrame = () => {};
 
 let running = false;
 let rafId = null;
 let lastFrameTime = 0;
+let nextPaintTime = 0;
 /** Position within the current breath, 0 to 1. */
 let phase = 0;
 /** Breaths taken since the loop started, kept fractional. */
@@ -120,7 +124,14 @@ function step(now) {
         jitter = nextJitter(params);
     }
 
-    emitFrame();
+    // A disabled effect releases its transform immediately. Otherwise stay
+    // on cadence across small timing variations and skip missed intervals.
+    if (params.depth <= 0 && params.rise <= 0) nextPaintTime = now;
+    if (now >= nextPaintTime) {
+        if (now - nextPaintTime >= PAINT_INTERVAL_MS) nextPaintTime = now;
+        nextPaintTime += PAINT_INTERVAL_MS;
+        emitFrame();
+    }
     rafId = requestAnimationFrame(step);
 }
 
@@ -131,7 +142,7 @@ function step(now) {
 /**
  * @param {object} options
  * @param {() => object} options.params Reads the current tuning values
- * @param {() => void} options.onFrame Called once per animation frame, and once
+ * @param {() => void} options.onFrame Called on each breath redraw, and once
  *   more on stop so the renderer can drop the offset
  */
 export function startBreathing({ params, onFrame }) {
@@ -144,6 +155,7 @@ export function startBreathing({ params, onFrame }) {
     cycles = 0;
     jitter = nextJitter(readParams());
     lastFrameTime = 0;
+    nextPaintTime = 0;
 
     // A breath starts at rest, so the sprite does not jump when the effect is
     // switched on or when a different sprite is put in its place.
