@@ -59,6 +59,12 @@ const DEFAULT_SETTINGS = {
     // Display mode: 'window' | 'fullscreen' | 'custom'
     displayMode: 'window',
 
+    quickControls: {
+        character: true,
+        background: true,
+        chatMessages: true,
+    },
+
     sceneBackground: {
         enabled: false,
         rule: DEFAULT_SCENE_RULE,
@@ -2353,10 +2359,14 @@ jQuery(async () => {
     bindSettingsListeners();
 
     // 4. Create the quick controls and scene layers
-    quickControls = initQuickControls(() => {
-        if (quickControls?.spriteHidden) stopAdjusting();
-        syncSpriteMotion();
-        applySpriteTransform();
+    quickControls = initQuickControls({
+        getSettings,
+        saveSettings,
+        onVisibilityChange() {
+            if (quickControls?.spriteHidden) stopAdjusting();
+            syncSpriteMotion();
+            applySpriteTransform();
+        },
     });
     spritePacks = initSpritePacks({
         getContext, getSettings, saveSettings, fetchSpritesList,

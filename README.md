@@ -92,7 +92,8 @@ messages. Hidden layers keep following the conversation. **Chat messages** hides
 the messages, chat tint, and blur behind the messages while keeping the toolbar
 and composer available. Turn **Chat messages** back on to restore the chat
 appearance and return to your reading position.
-These controls reset when you reload the page or leave Fullscreen.
+These choices apply across all chats and characters. Floating Expression saves
+them and restores them when you reload the page or return to Fullscreen.
 
 Select **Fullscreen** in the display mode switch. The sprite sits behind the
 native chat. Enable **Chat fade (visual novel)** in the **Scene & chat** card to

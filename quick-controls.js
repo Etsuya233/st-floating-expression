@@ -1,7 +1,7 @@
 import { Popper } from '../../../../lib.js';
 import { captureChatScroll } from './fullscreen.js';
 
-export function initQuickControls(onVisibilityChange) {
+export function initQuickControls({ getSettings, saveSettings, onVisibilityChange }) {
     const wandMenu = document.getElementById('extensionsMenu');
     const wandButton = document.getElementById('extensionsMenuButton');
     const chatRegion = document.querySelector('#sheld > #chat');
@@ -91,13 +91,6 @@ export function initQuickControls(onVisibilityChange) {
 
     const spriteHiddenClass = 'fe-quick-hide-character';
     const backgroundHiddenClass = 'fe-quick-hide-background';
-    for (const [button, className] of [[character, spriteHiddenClass], [background, backgroundHiddenClass]]) {
-        button.addEventListener('click', () => {
-            setLayerHidden(button, className, !body.classList.contains(className));
-            onVisibilityChange();
-        });
-    }
-
     const chatHiddenClass = 'fe-quick-hide-messages';
     function setChatHidden(hidden, { restorePosition = true } = {}) {
         if (chatRegion.classList.contains(chatHiddenClass) === hidden) return;
@@ -115,9 +108,23 @@ export function initQuickControls(onVisibilityChange) {
         }
     }
 
-    chatMessages.addEventListener('click', () => {
-        setChatHidden(!chatRegion.classList.contains(chatHiddenClass));
-    });
+    let fullscreenActive = false;
+    function applyVisibility() {
+        const visible = getSettings().quickControls;
+        const spriteChanged = setLayerHidden(character, spriteHiddenClass, fullscreenActive && !visible.character);
+        const backgroundChanged = setLayerHidden(background, backgroundHiddenClass, fullscreenActive && !visible.background);
+        setChatHidden(fullscreenActive && !visible.chatMessages);
+        if (spriteChanged || backgroundChanged) onVisibilityChange();
+    }
+
+    for (const [key, button] of Object.entries({ character, background, chatMessages })) {
+        button.addEventListener('click', () => {
+            const visible = getSettings().quickControls;
+            visible[key] = !visible[key];
+            applyVisibility();
+            saveSettings();
+        });
+    }
 
     document.addEventListener('keydown', event => {
         if (event.key !== 'Escape' || panel.hidden) return;
@@ -134,15 +141,13 @@ export function initQuickControls(onVisibilityChange) {
         setAvailable(available, fullscreen) {
             menuItem.hidden = !available;
             if (!available) closePanel();
-            for (const button of [character, background, chatMessages]) button.hidden = !fullscreen;
-            if (fullscreen) return;
-            setChatHidden(false);
-            const spriteChanged = setLayerHidden(character, spriteHiddenClass, false);
-            const backgroundChanged = setLayerHidden(background, backgroundHiddenClass, false);
-            if (spriteChanged || backgroundChanged) onVisibilityChange();
+            fullscreenActive = available && fullscreen;
+            for (const button of [character, background, chatMessages]) button.hidden = !fullscreenActive;
+            applyVisibility();
         },
         onChatChanged() {
             closePanel();
+            // Drop the previous chat's scroll snapshot before refreshFullscreen reapplies the preference.
             setChatHidden(false, { restorePosition: false });
         },
     };
