@@ -33,6 +33,9 @@ import { observeMotionVisibility, setMotionTransform } from './motion-rendering.
 import { initQuickControls } from './quick-controls.js';
 import { DEFAULT_SCENE_RULE, initSceneBackground } from './scene-background.js';
 import { initSpritePacks } from './sprite-packs.js';
+import { createReader } from './reading.js';
+import { setupReadingSettings } from './reading-settings.js';
+import { createReadingLoader } from './reading-sprites.js';
 
 // ── Constants ────────────────────────────────────────────────
 const EXTENSION_NAME = 'st-floating-expression';
@@ -55,6 +58,9 @@ const DEFAULT_SETTINGS = {
     streamDebounceMs: 300,
     fallbackExpression: '',
     spritePacks: [],
+    readingMode: false,
+    readingLine: 40,
+    readingPeople: [],
 
     // Display mode: 'window' | 'fullscreen' | 'custom'
     displayMode: 'window',
@@ -192,6 +198,9 @@ let sceneBackground = null;
 let quickControls = null;
 let spritePacks = null;
 let spriteRenderVersion = 0;
+let reader = null;
+let generating = false;
+const readingLoader = createReadingLoader({ getSettings, resolveSpriteFolderName, fetchSpritesList, findSprite });
 
 /** Active pointer drag on the on-screen editor, or null when idle. */
 let adjustState = null;
@@ -290,6 +299,7 @@ function initSettings() {
     }
     mergeDefaults(extension_settings[EXTENSION_NAME], DEFAULT_SETTINGS);
     if (!Array.isArray(getSettings().spritePacks)) getSettings().spritePacks = [];
+    if (!Array.isArray(getSettings().readingPeople)) getSettings().readingPeople = [];
     // The old Hide-tag checkbox never controlled anything; drop its stale key.
     delete getSettings().hideTag;
     migrateFullscreenSettings(getSettings());
@@ -577,6 +587,7 @@ function bindSettingsListeners() {
             detectAndRenderFromLastMessage();
         } else {
             ++spriteRenderVersion;
+            stopReading();
             stopAdjusting();
             hideHolder();
         }
@@ -614,11 +625,13 @@ function bindSettingsListeners() {
 
     $('#fe_fallback_expression').on('input', function () {
         getSettings().fallbackExpression = String($(this).val()).trim();
+        reader?.refresh();
         saveSettings();
     });
 
     $('#fe_stream_detection').on('change', function () {
         getSettings().streamDetection = !!$(this).prop('checked');
+        reader?.refresh();
         updateDetectionSummary();
         saveSettings();
     });
@@ -634,6 +647,7 @@ function bindSettingsListeners() {
         window.setTimeout(() => button.removeClass('fe-spinning'), 500);
 
         spriteCache.clear();
+        readingLoader.clear();
         spritePacks?.refreshGallery();
         currentExpression = null;
         currentImageSrc = '';
@@ -1901,20 +1915,27 @@ function setSprite(imageSrc) {
 
     // Crossfade
     const prevSrc = img.attr('src');
-    if (prevSrc && prevSrc !== imageSrc) {
+    const reading = getSettings().readingMode;
+    if (reading) holder.find('.fe-sprite-leaving').stop().remove();
+    if (prevSrc && prevSrc !== imageSrc && (!reading || !holder.hasClass('fe-hidden'))) {
         const clone = img.clone();
         clone.addClass('fe-sprite-leaving').css('opacity', 1);
         holder.append(clone);
         // Cloning an image does not copy its animation. Match the incoming
         // sprite immediately, even when both motion loops are at rest.
         applySpriteTransform();
-        clone.animate({ opacity: 0 }, 250, function () {
-            $(this).remove();
-        });
+        if (reading) {
+            clone[0].animate({ opacity: [1, 0] }, 250).onfinish = () => clone.remove();
+        } else {
+            clone.animate({ opacity: 0 }, 250, function () {
+                $(this).remove();
+            });
+        }
     }
 
     img.attr('src', imageSrc);
     img.attr('alt', currentExpression || '');
+    if (reading) img[0].animate({ opacity: [0, 1] }, 250);
     currentImageSrc = imageSrc;
     // Also the moment the loop gets a sprite to move.
     syncSpriteMotion();
@@ -2259,15 +2280,47 @@ async function processMessage(text, message = null) {
     showHolder();
 }
 
-/** Get the last non-user message text and process it */
+function stopReading() {
+    reader?.stop();
+    reader = null;
+    readingLoader.clear();
+}
+
+async function renderReadingCue(cue, neighbors) {
+    const version = ++spriteRenderVersion;
+    const sprite = cue && await readingLoader.load(cue);
+    if (version !== spriteRenderVersion || !reader) return;
+    if (sprite) {
+        currentExpression = sprite.label;
+        ensureHolder();
+        setSprite(sprite.path);
+        showHolder();
+    } else {
+        currentExpression = null;
+        currentImageSrc = '';
+        hideHolder();
+    }
+    for (const neighbor of neighbors) void readingLoader.load(neighbor);
+}
+
+/** Get the last non-user message or follow the visible paragraph. */
 function detectAndRenderFromLastMessage() {
+    ++spriteRenderVersion;
+    clearTimeout(streamDebounceTimer);
+    if (getSettings().enabled && getSettings().readingMode) {
+        if (reader) return reader.refresh();
+        reader = createReader({ getContext, getSettings, onCue: renderReadingCue });
+        reader.setStreaming(generating);
+        reader.start();
+        return;
+    }
+    if (reader) stopReading();
     const context = getContext();
     const lastMsg = context.chat?.slice().reverse().find(m =>
         !m.is_user && !m.is_system
     );
 
     if (!lastMsg && !spritePacks?.selectedFolder(context)) {
-        ++spriteRenderVersion;
         hideHolder();
         return;
     }
@@ -2283,6 +2336,7 @@ function detectAndRenderFromLastMessage() {
 
 function onMessageReceived(messageId) {
     if (!getSettings().enabled) return;
+    if (reader) return reader.refresh();
 
     const context = getContext();
     const message = context.chat[messageId];
@@ -2306,7 +2360,7 @@ function onMessageSwiped() {
  * Reads the latest assistant message and processes it.
  */
 function onStreamTokenReceived() {
-    if (!getSettings().enabled) return;
+    if (!getSettings().enabled || reader) return;
 
     if (!getSettings().streamDetection) return;
 
@@ -2324,6 +2378,8 @@ function onStreamTokenReceived() {
 }
 
 function onChatChanged() {
+    stopReading();
+    generating = false;
     ++spriteRenderVersion;
     clearTimeout(streamDebounceTimer);
     quickControls?.onChatChanged();
@@ -2368,8 +2424,15 @@ jQuery(async () => {
             applySpriteTransform();
         },
     });
+    const readingSettings = setupReadingSettings({
+        getSettings, save: saveSettings, onChange: detectAndRenderFromLastMessage,
+    });
     spritePacks = initSpritePacks({
-        getContext, getSettings, saveSettings, fetchSpritesList,
+        getContext, getSettings, fetchSpritesList,
+        saveSettings() {
+            saveSettings();
+            readingSettings.sync();
+        },
         onSelectionChanged: detectAndRenderFromLastMessage,
         quickSelect: quickControls?.spritePackSelect,
     });
@@ -2395,6 +2458,17 @@ jQuery(async () => {
     eventSource.on(event_types.MESSAGE_SWIPED, onMessageSwiped);
     eventSource.on(event_types.CHAT_CHANGED, onChatChanged);
     eventSource.on(event_types.STREAM_TOKEN_RECEIVED, onStreamTokenReceived);
+    eventSource.on(event_types.MESSAGE_DELETED, () => reader?.refresh());
+    eventSource.on(event_types.GENERATION_STARTED, () => {
+        generating = true;
+        reader?.setStreaming(true);
+    });
+    const endReadingStream = () => {
+        generating = false;
+        reader?.setStreaming(false);
+    };
+    eventSource.on(event_types.GENERATION_STOPPED, endReadingStream);
+    eventSource.on(event_types.GENERATION_ENDED, endReadingStream);
     eventSource.on(event_types.CHAT_CHANGED, sceneBackground.onChatChanged);
     eventSource.on(event_types.MESSAGE_RECEIVED, sceneBackground.onMessageReceived);
     eventSource.on(event_types.MESSAGE_UPDATED, sceneBackground.onMessageChanged);
@@ -2410,6 +2484,7 @@ jQuery(async () => {
     }
     eventSource.on(event_types.CHARACTER_EDITED, () => {
         spriteCache.clear();
+        readingLoader.clear();
         detectAndRenderFromLastMessage();
     });
 

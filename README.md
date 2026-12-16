@@ -63,6 +63,49 @@ Choosing a pack remembers it for the current chat and rechecks the latest reply
 for an expression. Select **Follow chat character** to use the character's
 regular sprite folder or its configured Sprites override.
 
+### Follow reading position
+
+Enable **Follow reading position** under **Expression sprites** to show one
+sprite at a time as you scroll forward or back. Move **Reading line** to set
+where a paragraph triggers the change. The default is 40% from the top of
+the visible chat. The transition finishes even if you stop scrolling.
+At the bottom, the last marked paragraph wins even if it cannot reach the
+line. Window and Fullscreen fade between sprites over 250 ms. Custom mode
+updates the template immediately.
+
+1. Register each character's sprite pack under **Sprite packs**.
+2. Tap **Add character**, type the name and any aliases (e.g. `小雪, Yuki`),
+   and choose the pack. Repeat for each character. These mappings apply across chats.
+3. Ask the model to place an expression tag before each change of speaker or mood.
+   Use the sprite labels from each character's pack. For example,
+
+```text
+<expression>小雪|joy</expression>
+「早上好呀！」
+
+<expression>千夏|surprise</expression>
+「你们两个认识吗？」
+
+<expression>joy</expression>
+「哦，原来如此。」
+```
+
+Here the third paragraph keeps 千夏 and changes her expression to joy.
+Untagged paragraphs keep the previous sprite. Reading mode uses these fixed
+tags. Turn it off to resume your regular **Detection & tags** settings.
+
+Names match aliases first, then registered pack names, ignoring case. Before
+the first named tag, a label alone uses the usual chat pack. Unknown names
+hide the sprite. A missing expression tries **Fallback expression** in the
+same pack. When switching chats, the new chat's history determines the speaker.
+
+If tags appear in the text, tap **Copy reading tag regex** and paste the pattern
+into a SillyTavern Regex script for **AI Output**. Leave **Replace With** empty
+and enable **Display Only** so the original message retains the tags.
+Keep recognizable text after each tag. The extension finds that text in the
+rendered message to measure its position. Image-only paragraphs or scripts
+that rewrite the entire paragraph may prevent a match.
+
 ### Scene backgrounds
 
 Open **Scene backgrounds** in the extension settings to bind a SillyTavern

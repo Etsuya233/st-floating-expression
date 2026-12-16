@@ -1,0 +1,82 @@
+const HIDE_READING_TAGS = /<expression\s*>[^<>]+<\/expression\s*>/gi.toString();
+
+export function setupReadingSettings({ getSettings, save, onChange }) {
+    const mode = document.getElementById('fe_reading_mode');
+    const options = document.getElementById('fe_reading_options');
+    const line = document.getElementById('fe_reading_line');
+    const percent = document.getElementById('fe_reading_percent');
+    const people = document.getElementById('fe_reading_people');
+    const template = document.getElementById('fe_reading_row');
+    const add = document.getElementById('fe_reading_add');
+    const hint = document.getElementById('fe_reading_hint');
+
+    function changed() {
+        save();
+        onChange();
+    }
+
+    function appendRow(person) {
+        const row = template.content.firstElementChild.cloneNode(true);
+        const names = row.querySelector('input');
+        const pack = row.querySelector('select');
+        names.value = person.aliases;
+        for (const folder of getSettings().spritePacks) pack.add(new Option(folder, folder));
+        pack.value = person.folder;
+        names.addEventListener('input', () => {
+            person.aliases = names.value;
+            changed();
+        });
+        pack.addEventListener('change', () => {
+            person.folder = pack.value;
+            changed();
+        });
+        row.querySelector('button').addEventListener('click', () => {
+            const settings = getSettings();
+            settings.readingPeople = settings.readingPeople.filter(item => item !== person);
+            row.remove();
+            changed();
+        });
+        people.append(row);
+        return names;
+    }
+
+    function sync() {
+        const settings = getSettings();
+        mode.checked = settings.readingMode;
+        options.hidden = !mode.checked;
+        line.value = settings.readingLine;
+        percent.value = line.value + '%';
+        add.disabled = !settings.spritePacks.length;
+        hint.textContent = add.disabled ? 'Add a sprite pack above to map a character.' : '';
+        people.replaceChildren();
+        settings.readingPeople.forEach(appendRow);
+    }
+
+    mode.addEventListener('change', () => {
+        getSettings().readingMode = mode.checked;
+        options.hidden = !mode.checked;
+        changed();
+    });
+    line.addEventListener('input', () => {
+        getSettings().readingLine = line.valueAsNumber;
+        percent.value = line.value + '%';
+        changed();
+    });
+    add.addEventListener('click', () => {
+        const settings = getSettings();
+        const person = { aliases: '', folder: settings.spritePacks[0] };
+        settings.readingPeople.push(person);
+        appendRow(person).focus();
+        save();
+    });
+    document.getElementById('fe_reading_copy').addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(HIDE_READING_TAGS);
+            toastr.success('Reading tag regex copied.');
+        } catch {
+            window.prompt('Copy this regex:', HIDE_READING_TAGS);
+        }
+    });
+    sync();
+    return { sync };
+}

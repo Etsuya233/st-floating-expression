@@ -50,6 +50,47 @@
                         </div>
                     </div>
                 </section>
+                <div class="fe-card" id="fe_reading_card">
+                    <label class="checkbox_label fe-card-toggle" for="fe_reading_mode">
+                        <input id="fe_reading_mode" type="checkbox" aria-controls="fe_reading_options" />
+                        <span>Follow reading position</span>
+                    </label>
+                    <div id="fe_reading_options" class="fe-card-body" hidden>
+                        <div class="fe-field">
+                            <label class="fe-range-header" for="fe_reading_line">
+                                <span>Reading line</span>
+                                <output id="fe_reading_percent" for="fe_reading_line">40%</output>
+                            </label>
+                            <input id="fe_reading_line" type="range" min="0" max="100" step="1" value="40" />
+                            <small>Switch when a paragraph crosses this distance from the top of the chat, in either direction.</small>
+                        </div>
+                        <div class="fe-field">
+                            <strong class="fe-card-title">Character names</strong>
+                            <small>Assign a sprite pack to each name. Separate aliases with commas. These mappings apply across chats.</small>
+                        </div>
+                        <template id="fe_reading_row">
+                            <div class="fe-reading-row">
+                                <input type="text" class="text_pole" placeholder="小雪, Yuki" aria-label="Character name and aliases" autocomplete="off" spellcheck="false" />
+                                <select class="text_pole" aria-label="Character sprite pack"></select>
+                                <button type="button" class="fe-icon-button" aria-label="Remove character" title="Remove character">
+                                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <div id="fe_reading_people" class="fe-nested-body"></div>
+                        <small id="fe_reading_hint" class="fe-gallery-status" role="status"></small>
+                        <button id="fe_reading_add" class="menu_button fe-button-block" type="button">Add character</button>
+                        <div class="fe-subblock fe-tag-help">
+                            <div class="fe-subblock-title">Reading tags</div>
+                            <small>Ask the AI to put <code>&lt;expression&gt;小雪|joy&lt;/expression&gt;</code> before a paragraph. Use <code>&lt;expression&gt;sad&lt;/expression&gt;</code> to keep the same character.</small>
+                            <small>If tags are visible, use a Regex script on AI Output with Display Only enabled and an empty replacement.</small>
+                            <button id="fe_reading_copy" type="button" class="menu_button menu_button_icon fe-button-block">
+                                <i class="fa-solid fa-copy" aria-hidden="true"></i>
+                                <span>Copy reading tag regex</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
                 <div class="fe-mode-block">
                     <div class="fe-mode-label">Display mode</div>
                     <div class="fe-mode-switch" role="radiogroup" aria-label="Display mode">
