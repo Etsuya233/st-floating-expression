@@ -231,6 +231,16 @@ export function createReader({ getContext, getSettings, onCue, scenes }) {
     let shown, pending, history;
     let sceneRegex, sceneFiles;
 
+    function hiddenDraft(context) {
+        if (getSettings().streamDetection) return null;
+        // Prompt previews and background requests can start a generation
+        // without streaming a chat reply. Only hide the actual draft.
+        const processor = context.streamingProcessor;
+        if (!('streamingProcessor' in context)) return streaming ? context.chat?.at(-1) : null;
+        if (!processor || processor.isFinished || processor.isStopped || processor.type === 'impersonate') return null;
+        return context.chat?.[processor.messageId];
+    }
+
     function rebuild() {
         const byMessage = getSettings().readingGranularity === 'message';
         const rules = scenes?.readingRules();
@@ -241,7 +251,9 @@ export function createReader({ getContext, getSettings, onCue, scenes }) {
         }
         sceneRegex = rules?.regex;
         sceneFiles = rules?.filenames;
-        const messages = getContext().chat || [];
+        const context = getContext();
+        const messages = context.chat || [];
+        const draft = hiddenDraft(context);
         const bodies = chat.querySelectorAll('.mes[mesid] .mes_text');
         entries = [];
         backgrounds = [];
@@ -255,8 +267,7 @@ export function createReader({ getContext, getSettings, onCue, scenes }) {
         for (const body of bodies) {
             const row = body.closest('.mes');
             const message = messages[row.getAttribute('mesid')];
-            if (!message || message.is_user || message.is_system) continue;
-            if (streaming && !getSettings().streamDetection && message === messages.at(-1)) continue;
+            if (!message || message.is_user || message.is_system || message === draft) continue;
             const raw = message.mes || '';
             const committed = rules?.sceneText(message);
             let data = cache.get(body);
@@ -355,6 +366,11 @@ export function createReader({ getContext, getSettings, onCue, scenes }) {
         refresh();
     }
 
+    function onMessageReceived(id) {
+        if (Number(id) === getContext().chat.length - 1) streaming = false;
+        onMessageChanged(id);
+    }
+
     function start() {
         if (chat) return refresh();
         chat = document.getElementById('chat');
@@ -399,5 +415,5 @@ export function createReader({ getContext, getSettings, onCue, scenes }) {
         if (!value) refresh();
     }
 
-    return { start, stop, refresh, onMessageChanged, setStreaming };
+    return { start, stop, refresh, onMessageChanged, onMessageReceived, setStreaming };
 }

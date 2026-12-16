@@ -50,8 +50,9 @@ function setup(t, chat, mode, first = 0, sceneRules = rules) {
     globalThis.cancelAnimationFrame = clearTimeout;
     globalThis.ResizeObserver = class { observe() {} disconnect() {} };
     globalThis.MutationObserver = globalThis.ResizeObserver;
+    const context = { chat };
     const reader = createReader({
-        getContext: () => ({ chat }), getSettings: () => settings,
+        getContext: () => context, getSettings: () => settings,
         onCue: cue => { label = cue?.label; },
         scenes: { readingRules: () => sceneRules, showReadingScene: value => { scene = value; } },
     });
@@ -65,8 +66,58 @@ function setup(t, chat, mode, first = 0, sceneRules = rules) {
         tick(90);
         return frame();
     }
-    return { move, frame, tick, reader };
+    return { move, frame, tick, reader, context, settings };
 }
+
+for (const mode of ['message', 'text']) {
+    test(`${mode}: stream detection off only skips an active assistant draft`, t => {
+        const bedroom = '方家_卧室_夜晚.webp';
+        const chat = [
+            { mes: '<expression>caring</expression>\n<scene>' + bedroom + '</scene>' },
+            { is_user: true, mes: 'Next' },
+            { mes: '<expression>desire</expression>\n\n<scene>' + bedroom + '</scene>' },
+        ];
+        const { reader, context, settings, frame, move, tick } = setup(t, chat, mode, 0, {
+            ...rules, filenames: [bedroom], regex: compileSceneRule({ mode: 'html_tag', tag: 'scene' }).regex,
+        });
+        Object.assign(settings, { streamDetection: false, readingLine: 46, readingInterval: 3, readingLoop: false });
+        context.streamingProcessor = null;
+        reader.setStreaming(true);
+        reader.refresh();
+        assert.deepEqual(move(1000), [bedroom, 'desire']);
+
+        function refresh() {
+            reader.refresh();
+            tick(1);
+            return frame();
+        }
+        context.streamingProcessor = { messageId: -1 };
+        assert.deepEqual(refresh(), [bedroom, 'desire']);
+        context.streamingProcessor = { messageId: 2, type: 'normal', isFinished: false };
+        assert.deepEqual(refresh(), [bedroom, 'caring']);
+        settings.streamDetection = true;
+        assert.deepEqual(refresh(), [bedroom, 'desire']);
+        settings.streamDetection = false;
+        context.streamingProcessor.isFinished = true;
+        assert.deepEqual(refresh(), [bedroom, 'desire']);
+        context.streamingProcessor = { messageId: 2, isStopped: true };
+        assert.deepEqual(refresh(), [bedroom, 'desire']);
+        context.streamingProcessor = { messageId: 2, type: 'impersonate' };
+        assert.deepEqual(refresh(), [bedroom, 'desire']);
+    });
+}
+
+test('without a processor, receiving a finished reply releases the token-based draft', t => {
+    const chat = [{ mes: '<expression>caring</expression>' }, { mes: '<expression>desire</expression>' }];
+    const { settings, reader, tick, frame, move } = setup(t, chat, 'message');
+    settings.streamDetection = false;
+    reader.setStreaming(true);
+    reader.refresh();
+    assert.deepEqual(move(500), [null, 'caring']);
+    reader.onMessageReceived(1);
+    tick(1);
+    assert.deepEqual(frame(), [null, 'desire']);
+});
 
 test('text follows paragraphs, paired tags, end tags in either order, and scene-only changes', t => {
     const { move, frame } = setup(t, [

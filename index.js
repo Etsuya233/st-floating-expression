@@ -202,7 +202,6 @@ let quickControls = null;
 let spritePacks = null;
 let spriteRenderVersion = 0;
 let reader = null;
-let generating = false;
 const readingLoader = createReadingLoader({ getSettings, resolveSpriteFolderName, fetchSpritesList, findSprite });
 
 /** Active pointer drag on the on-screen editor, or null when idle. */
@@ -2313,7 +2312,6 @@ function detectAndRenderFromLastMessage() {
     if (getSettings().enabled && getSettings().readingMode) {
         if (reader) return reader.refresh();
         reader = createReader({ getContext, getSettings, onCue: renderReadingCue, scenes: sceneBackground });
-        reader.setStreaming(generating);
         reader.start();
         return;
     }
@@ -2342,7 +2340,7 @@ function detectAndRenderFromLastMessage() {
 
 function onMessageReceived(messageId) {
     if (!getSettings().enabled) return;
-    if (reader) return reader.onMessageChanged(messageId);
+    if (reader) return reader.onMessageReceived(messageId);
 
     const context = getContext();
     const message = context.chat[messageId];
@@ -2353,6 +2351,7 @@ function onMessageReceived(messageId) {
 }
 
 function onMessageUpdated(messageId) {
+    if (reader) return reader.onMessageChanged(messageId);
     onMessageReceived(messageId);
 }
 
@@ -2370,7 +2369,8 @@ function onMessageSwiped(messageId) {
  * Reads the latest assistant message and processes it.
  */
 function onStreamTokenReceived() {
-    if (!getSettings().enabled || reader) return;
+    if (!getSettings().enabled) return;
+    if (reader) return reader.setStreaming(true);
 
     if (!getSettings().streamDetection) return;
 
@@ -2389,7 +2389,6 @@ function onStreamTokenReceived() {
 
 function onChatChanged() {
     stopReading();
-    generating = false;
     ++spriteRenderVersion;
     clearTimeout(streamDebounceTimer);
     quickControls?.onChatChanged();
@@ -2470,14 +2469,7 @@ jQuery(async () => {
     eventSource.on(event_types.CHAT_CHANGED, onChatChanged);
     eventSource.on(event_types.STREAM_TOKEN_RECEIVED, onStreamTokenReceived);
     eventSource.on(event_types.MESSAGE_DELETED, () => reader?.onMessageChanged());
-    eventSource.on(event_types.GENERATION_STARTED, () => {
-        generating = true;
-        reader?.setStreaming(true);
-    });
-    const endReadingStream = () => {
-        generating = false;
-        reader?.setStreaming(false);
-    };
+    const endReadingStream = () => reader?.setStreaming(false);
     eventSource.on(event_types.GENERATION_STOPPED, endReadingStream);
     eventSource.on(event_types.GENERATION_ENDED, endReadingStream);
     eventSource.on(event_types.CHAT_CHANGED, sceneBackground.onChatChanged);
