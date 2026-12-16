@@ -9,7 +9,7 @@ const rules = {
     sceneText: message => message.mes,
 };
 
-function setup(t, chat, mode, first = 0) {
+function setup(t, chat, mode, first = 0, sceneRules = rules) {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const tick = ms => t.mock.timers.tick(ms);
     const settings = { readingGranularity: mode, readingInterval: 0.5, readingLoop: true };
@@ -53,7 +53,7 @@ function setup(t, chat, mode, first = 0) {
     const reader = createReader({
         getContext: () => ({ chat }), getSettings: () => settings,
         onCue: cue => { label = cue?.label; },
-        scenes: { readingRules: () => rules, showReadingScene: value => { scene = value; } },
+        scenes: { readingRules: () => sceneRules, showReadingScene: value => { scene = value; } },
     });
     t.after(() => reader.stop());
     reader.start();
@@ -131,4 +131,86 @@ test('custom scene rules exclude reasoning, unfinished drafts and unknown files'
     const cues = readingCues(raw, custom, committed);
     assert.deepEqual(cues.map(cue => cue.scene).filter(Boolean), ['room.png']);
     assert.equal(cues.at(-1).label, 'shy');
+});
+
+test('unchanged or reordered folders reuse text ranges, but filename and rule changes invalidate them', t => {
+    const catalog = { ...rules };
+    const { reader, tick, frame } = setup(t, [
+        { mes: '[scene:room]<expression>joy</expression>Hello', paragraphs: ['Hello'] },
+    ], 'text', 0, catalog);
+    const walker = t.mock.method(document, 'createTreeWalker');
+    assert.deepEqual(frame(), ['room.png', 'joy']);
+    catalog.filenames = [...rules.filenames].reverse();
+    reader.refresh();
+    tick(1);
+    assert.equal(walker.mock.callCount(), 0);
+    catalog.filenames = ['room.webp', ...rules.filenames.slice(1)];
+    reader.refresh();
+    tick(1);
+    assert.equal(walker.mock.callCount(), 1);
+    assert.deepEqual(frame(), ['room.webp', 'joy']);
+    catalog.regex = compileSceneRule({ mode: 'html_tag', tag: 'bg' }).regex;
+    reader.refresh();
+    tick(1);
+    assert.deepEqual(frame(), [null, 'joy']);
+});
+
+test('ordinary updates reuse distant history while edits and deletions invalidate it', t => {
+    let reads = 0;
+    const chat = [
+        { mes: '[scene:room]' },
+        { get mes() { reads++; return 'Unmarked'; } },
+        { mes: 'Nothing yet' },
+        { mes: '<expression>sad</expression>' },
+        { mes: 'Visible' },
+    ];
+    const { reader, tick, frame } = setup(t, chat, 'message', 4);
+    assert.deepEqual(frame(), ['room.png', 'sad']);
+    reads = 0;
+    reader.refresh();
+    tick(1);
+    reader.onMessageChanged(4);
+    tick(1);
+    reader.setStreaming(false);
+    tick(1);
+    assert.equal(reads, 0);
+    chat[2].mes = '[scene:hall]';
+    reader.onMessageChanged(2);
+    tick(1);
+    assert.deepEqual(frame(), ['hall.png', 'sad']);
+    chat[2] = { mes: 'Removed' };
+    reader.onMessageChanged();
+    tick(1);
+    assert.deepEqual(frame(), ['room.png', 'sad']);
+});
+
+test('a missing scene is cached until the folder or unloaded history changes', t => {
+    let reads = 0;
+    const catalog = { ...rules };
+    const chat = [
+        { get mes() { reads++; return '[scene:previously-missing]'; } },
+        { mes: 'Hello <expression>joy</expression>' },
+    ];
+    const { reader, frame, tick } = setup(t, chat, 'text', 1, catalog);
+    assert.deepEqual(frame(), [null, 'joy']);
+    reads = 0;
+    reader.refresh();
+    tick(1);
+    assert.equal(reads, 0);
+    catalog.filenames = [...rules.filenames, 'previously-missing.png'];
+    reader.refresh();
+    tick(1);
+    assert.deepEqual(frame(), ['previously-missing.png', 'joy']);
+});
+
+test('disabled scenes skip custom matching and preserve trailing expression tags', t => {
+    const disabled = { ...rules, filenames: null, regex: { [Symbol.matchAll]() { assert.fail('unexpected match'); } } };
+    const { frame, move } = setup(t, [
+        { mes: 'First <expression>joy</expression> [scene:room.png]' },
+        { mes: 'Next [scene:room.png] <expression>shy</expression>' },
+        { mes: 'Last <expression>sad</expression> [scene：hall.png]' },
+    ], 'text', 0, disabled);
+    assert.deepEqual(frame(), [null, 'joy']);
+    assert.deepEqual(move(350), [null, 'shy']);
+    assert.deepEqual(move(1000), [null, 'sad']);
 });

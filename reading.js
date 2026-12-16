@@ -1,4 +1,4 @@
-import { matchSceneFilename } from './scene-background.js';
+import { findMessageScene, matchSceneFilename } from './scene-background.js';
 
 // A display-only Regex script can remove every tag before the Markdown is
 // rendered. Keep the markers from chat history and align the following speech
@@ -18,17 +18,25 @@ export function readingCues(raw, rules, committed = raw) {
         const label = parts.pop();
         cues.push({ name: parts[0] || '', label, index: match.index, start: match.index + match[0].length });
     }
-    if (rules) {
+    if (rules?.filenames?.length) {
         // Keep draft tags out of the visible text, but only display committed scenes.
         const limit = committed === raw ? text.length : withoutReasoning(committed).length;
         for (const match of text.matchAll(rules.regex)) {
             const start = match.index + match[0].length;
             const value = match[1]?.trim();
-            const scene = value && rules.filenames && start <= limit
+            const scene = value && start <= limit
                 ? matchSceneFilename(value, rules.filenames).filename : null;
             cues.push({ scene, index: match.index, start });
         }
         cues.sort((a, b) => a.index - b.index);
+    } else if (cues.length) {
+        // A disabled background must not turn a trailing expression into an
+        // inline cue just because the standard scene tag follows it.
+        const last = cues.at(-1);
+        const tail = text.slice(last.start).trim();
+        if ((tail.startsWith('[scene:') || tail.startsWith('[scene：')) && tail.indexOf(']') === tail.length - 1) {
+            last.start = text.length;
+        }
     }
     for (const [i, cue] of cues.entries()) {
         cue.prefix = i ? '' : text.slice(0, cue.index);
@@ -188,34 +196,58 @@ function sameCue(a, b) {
         && a.name === b.name && a.label === b.label);
 }
 
+function sameFiles(a, b) {
+    if (a === b) return true;
+    if (!a || !b || a.length !== b.length) return false;
+    const names = new Set(a);
+    return b.every(name => names.has(name));
+}
+
+// The last expression and location may come from different unloaded replies.
+// Once we find either, only look for the other in older messages.
+function readHistory(messages, first, rules) {
+    let last, scene;
+    const sources = [];
+    const followScenes = !!rules?.filenames?.length;
+    for (let id = Math.min(first, messages.length) - 1; id >= 0; id--) {
+        const message = messages[id];
+        if (!message || message.is_user || message.is_system) continue;
+        const cue = !last && readingCues(message.mes || '').at(-1);
+        const location = followScenes && !scene
+            && findMessageScene(withoutReasoning(rules.sceneText(message) ?? ''), rules.regex, rules.filenames);
+        if (cue || location) sources.push({ id, message, raw: message.mes });
+        if (cue) last = { name: cue.name, label: cue.label, message };
+        if (location) scene = location;
+        if (last && (scene || !followScenes)) break;
+    }
+    return { first, messages, last, scene, sources };
+}
+
 export function createReader({ getContext, getSettings, onCue, scenes }) {
     const player = createMessagePlayer(getSettings, onCue);
     let chat, observer, resize, frame, timer;
     let entries = [], backgrounds = [], cache = new WeakMap();
     let streaming = false, dirty = true, force = true;
     let shown, pending, history;
+    let sceneRegex, sceneFiles;
 
     function rebuild() {
         const byMessage = getSettings().readingGranularity === 'message';
         const rules = scenes?.readingRules();
+        // A catalog fetch returns a fresh array even when nothing changed.
+        if (sceneRegex !== rules?.regex || !sameFiles(sceneFiles, rules?.filenames)) {
+            history = undefined;
+            cache = new WeakMap();
+        }
+        sceneRegex = rules?.regex;
+        sceneFiles = rules?.filenames;
         const messages = getContext().chat || [];
         const bodies = chat.querySelectorAll('.mes[mesid] .mes_text');
         entries = [];
         backgrounds = [];
-        // The last expression and location may come from different unloaded replies.
         const first = Number(bodies[0]?.closest('.mes').getAttribute('mesid'));
         if (history?.first !== first || history?.messages !== messages) {
-            let last, scene;
-            for (let id = Math.min(first, messages.length) - 1; id >= 0; id--) {
-                const message = messages[id];
-                if (!message || message.is_user || message.is_system) continue;
-                const cues = readingCues(message.mes || '', rules, rules?.sceneText(message));
-                const cue = cues.findLast(item => item.label);
-                if (!last && cue) last = { name: cue.name, label: cue.label, message };
-                scene ??= cues.findLast(item => item.scene)?.scene;
-                if (last && (scene || !rules?.filenames)) break;
-            }
-            history = { first, messages, last, scene };
+            history = readHistory(messages, first, rules);
         }
         let last = history.last;
         if (last) entries.push(last);
@@ -228,10 +260,9 @@ export function createReader({ getContext, getSettings, onCue, scenes }) {
             const raw = message.mes || '';
             const committed = rules?.sceneText(message);
             let data = cache.get(body);
-            if (data?.raw !== raw || data.committed !== committed
-                || data.regex !== rules?.regex || data.files !== rules?.filenames) {
+            if (data?.raw !== raw || data.committed !== committed) {
                 const cues = readingCues(raw, rules, committed);
-                data = { raw, committed, regex: rules?.regex, files: rules?.filenames, cues };
+                data = { raw, committed, cues };
                 cache.set(body, data);
             }
             if (byMessage) {
@@ -309,9 +340,19 @@ export function createReader({ getContext, getSettings, onCue, scenes }) {
     function refresh() {
         clearTimeout(timer);
         pending = undefined;
-        history = undefined;
+        // Check only the (at most two) replies supplying the inherited state.
+        if (history?.sources.some(({ id, message, raw }) => history.messages[id] !== message || message.mes !== raw)) {
+            history = undefined;
+        }
         force = dirty = true;
         schedule();
+    }
+
+    function onMessageChanged(id) {
+        // An edit can introduce a newer tag in a previously unmarked reply.
+        const index = Number(id);
+        if (history && (!Number.isInteger(index) || index < history.first)) history = undefined;
+        refresh();
     }
 
     function start() {
@@ -358,5 +399,5 @@ export function createReader({ getContext, getSettings, onCue, scenes }) {
         if (!value) refresh();
     }
 
-    return { start, stop, refresh, setStreaming };
+    return { start, stop, refresh, onMessageChanged, setStreaming };
 }

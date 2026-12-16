@@ -2342,7 +2342,7 @@ function detectAndRenderFromLastMessage() {
 
 function onMessageReceived(messageId) {
     if (!getSettings().enabled) return;
-    if (reader) return reader.refresh();
+    if (reader) return reader.onMessageChanged(messageId);
 
     const context = getContext();
     const message = context.chat[messageId];
@@ -2356,8 +2356,12 @@ function onMessageUpdated(messageId) {
     onMessageReceived(messageId);
 }
 
-function onMessageSwiped() {
+function onMessageSwiped(messageId) {
     if (!getSettings().enabled) return;
+    if (reader) {
+        ++spriteRenderVersion;
+        return reader.onMessageChanged(messageId);
+    }
     detectAndRenderFromLastMessage();
 }
 
@@ -2465,7 +2469,7 @@ jQuery(async () => {
     eventSource.on(event_types.MESSAGE_SWIPED, onMessageSwiped);
     eventSource.on(event_types.CHAT_CHANGED, onChatChanged);
     eventSource.on(event_types.STREAM_TOKEN_RECEIVED, onStreamTokenReceived);
-    eventSource.on(event_types.MESSAGE_DELETED, () => reader?.refresh());
+    eventSource.on(event_types.MESSAGE_DELETED, () => reader?.onMessageChanged());
     eventSource.on(event_types.GENERATION_STARTED, () => {
         generating = true;
         reader?.setStreaming(true);

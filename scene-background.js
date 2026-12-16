@@ -81,16 +81,22 @@ export function matchSceneFilename(value, filenames) {
     return { status: candidates.length > 1 ? 'ambiguous' : 'missing' };
 }
 
+export function findMessageScene(text, regex, filenames) {
+    let scene = null;
+    for (const match of text.matchAll(regex)) {
+        const value = match[1]?.trim();
+        if (value) scene = matchSceneFilename(value, filenames).filename ?? scene;
+    }
+    return scene;
+}
+
 export function findHistoryScene(chat, regex, filenames, readText = message => message.mes) {
     for (let index = chat.length - 1; index >= 0; index--) {
         const message = chat[index];
         if (message.is_user || message.is_system) continue;
         // ST keeps the selected candidate's raw, editable text in `mes`.
-        const tags = extractSceneTags(readText(message) ?? '', regex);
-        for (let tagIndex = tags.length - 1; tagIndex >= 0; tagIndex--) {
-            const result = matchSceneFilename(tags[tagIndex], filenames);
-            if (result.status === 'match') return result.filename;
-        }
+        const scene = findMessageScene(readText(message) ?? '', regex, filenames);
+        if (scene) return scene;
     }
     return null;
 }
@@ -285,7 +291,8 @@ export function initSceneBackground({ getSettings, saveSettings, getContext, get
     }
 
     function readingRules() {
-        return { regex: activeRule.regex, filenames: canUseFolder() ? filenames() : null, sceneText };
+        if (!canUseFolder()) return null;
+        return { regex: activeRule.regex, filenames: filenames(), sceneText };
     }
 
     function showReadingScene(filename) {
@@ -295,6 +302,7 @@ export function initSceneBackground({ getSettings, saveSettings, getContext, get
     function applyHistory() {
         if (!canUseFolder()) {
             removeLayer();
+            if (getSettings().readingMode) refreshReader();
         } else if (preview) {
             showFilename(preview);
         } else if (getSettings().readingMode) {
