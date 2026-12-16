@@ -78,6 +78,26 @@ sprite at a time as you scroll forward or back. **Reading line** defaults to
   Scrolling within the message keeps playback going. Returning to a previous
   message restarts it. Untagged replies hold the preceding final expression.
 
+In Fullscreen, enabled **Scene backgrounds** follow the same reading line.
+With **Message**, the last valid scene in a reply appears with its first
+expression and stays in place while expressions play or loop. With **Text
+position**, put each scene tag before the paragraph where the location changes.
+Adjacent scene and expression tags take effect together. A scene change alone
+keeps the current expression, and a new expression keeps the current scene.
+
+Both modes also accept tags at the end of a reply, in either order. For example,
+this reply shows the classroom and 小雪 together as soon as it reaches the line.
+
+```text
+「早上好呀！」
+<expression>小雪|joy</expression>
+[scene:classroom-day.webp]
+```
+
+You can keep a single scene tag at the end while placing expression tags
+throughout the reply. Turn off **Follow reading position** to return to the
+latest scene in the chat.
+
 Window and Fullscreen fade between sprites over 250 ms. Custom mode
 updates the template immediately.
 
@@ -113,8 +133,8 @@ same pack. When switching chats, the new chat's history determines the speaker.
 If tags appear in the text, tap **Copy reading tag regex** and paste the pattern
 into a SillyTavern Regex script for **AI Output**. Leave **Replace With** empty
 and enable **Display Only** so the original message retains the tags.
-Keep recognizable text after each tag. The extension finds that text in the
-rendered message to measure its position. Image-only paragraphs or scripts
+For inline tags, keep recognizable text after each tag group. The extension
+finds that text in the rendered message to measure its position. Image-only paragraphs or scripts
 that rewrite the entire paragraph may prevent a match.
 
 ### Scene backgrounds
@@ -328,6 +348,7 @@ node test-detection.mjs
 node test-breathing.mjs
 node --test test-sprite-packs.mjs
 node --test test-scene-background.mjs
+node --test test-reading*.mjs
 node --test test-parallax.mjs
 node --test test-motion-rendering.mjs
 ```

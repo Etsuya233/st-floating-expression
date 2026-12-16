@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createReader, readingCues } from './reading.js';
+import { compileSceneRule, DEFAULT_SCENE_RULE } from './scene-background.js';
+
+const rules = {
+    regex: compileSceneRule(DEFAULT_SCENE_RULE).regex,
+    filenames: ['room.png', 'hall.png', 'garden.png', 'garden.webp'],
+    sceneText: message => message.mes,
+};
+
+function setup(t, chat, mode, first = 0) {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const tick = ms => t.mock.timers.tick(ms);
+    const settings = { readingGranularity: mode, readingInterval: 0.5, readingLoop: true };
+    let scroll, scene, label;
+    const frame = () => [scene, label];
+    const rect = y => ({ top: y - panel.scrollTop });
+    const bodies = chat.slice(first).map(({ paragraphs }, i) => ({
+        closest: () => ({
+            getAttribute: () => String(first + i),
+            getBoundingClientRect: () => rect(i * 500),
+        }),
+        nodes: paragraphs?.map((data, j) => ({
+            data, parentElement: { closest: () => null }, top: i * 500 + 50 + j * 150,
+        })),
+    }));
+    const panel = {
+        scrollTop: 0, scrollHeight: 500 * bodies.length, clientHeight: 500,
+        classList: { add() {}, remove() {} },
+        querySelectorAll: () => bodies,
+        getBoundingClientRect: () => ({ top: 0, bottom: 500 }),
+        addEventListener(type, fn) { if (type === 'scroll') scroll = fn; },
+        removeEventListener() {},
+    };
+    globalThis.document = {
+        getElementById: () => panel,
+        createTreeWalker(body) {
+            const nodes = body.nodes.values();
+            return { nextNode: () => nodes.next().value };
+        },
+        createRange: () => ({
+            setStart(node) { this.getBoundingClientRect = () => rect(node.top); },
+            setEnd() {},
+        }),
+    };
+    globalThis.NodeFilter = { SHOW_TEXT: 4 };
+    globalThis.window = { innerHeight: 500 };
+    globalThis.requestAnimationFrame = fn => setTimeout(fn, 1);
+    globalThis.cancelAnimationFrame = clearTimeout;
+    globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+    globalThis.MutationObserver = globalThis.ResizeObserver;
+    const reader = createReader({
+        getContext: () => ({ chat }), getSettings: () => settings,
+        onCue: cue => { label = cue?.label; },
+        scenes: { readingRules: () => rules, showReadingScene: value => { scene = value; } },
+    });
+    t.after(() => reader.stop());
+    reader.start();
+    tick(1);
+    function move(top) {
+        panel.scrollTop = top;
+        scroll();
+        tick(1);
+        tick(90);
+        return frame();
+    }
+    return { move, frame, tick, reader };
+}
+
+test('text follows paragraphs, paired tags, end tags in either order, and scene-only changes', t => {
+    const { move, frame } = setup(t, [
+        { mes: 'Hello <expression>A|joy</expression> [scene:room.png]' },
+        { mes: 'Next [scene:hall] <expression>B|sad</expression>' },
+        {
+            mes: '[scene:room.png]<expression>calm</expression>One[scene:garden.png]Two<expression>shy</expression>Three',
+            paragraphs: ['One', 'Two', 'Three'],
+        },
+        { mes: 'No change' },
+    ], 'text');
+    assert.deepEqual(frame(), ['room.png', 'joy']);
+    assert.deepEqual(move(300), ['hall.png', 'sad']);
+    assert.deepEqual(move(850), ['room.png', 'calm']);
+    assert.deepEqual(move(1000), ['garden.png', 'calm']);
+    assert.deepEqual(move(1500), ['garden.png', 'shy']);
+    assert.deepEqual(move(900), ['room.png', 'calm']);
+    assert.deepEqual(move(0), ['room.png', 'joy']);
+});
+
+test('message uses one valid scene throughout the loop and inherits unloaded history independently', t => {
+    const chat = [
+        { mes: '[scene:room.png]' },
+        { mes: '<expression>joy</expression>' },
+        { mes: '[scene:garden.png]', is_user: true },
+        { mes: 'No tags' },
+        { mes: '[scene:room.png]<expression>calm</expression>[scene:hall]<expression>shy</expression>[scene:garden]' },
+        { mes: 'Nobody here [scene:garden.webp]' },
+    ];
+    const { frame, move, tick, reader } = setup(t, chat, 'message', 3);
+    assert.deepEqual(frame(), ['room.png', 'joy']);
+    assert.deepEqual(move(350), ['hall.png', 'calm']);
+    tick(500);
+    assert.deepEqual(frame(), ['hall.png', 'shy']);
+    tick(500);
+    assert.deepEqual(frame(), ['hall.png', 'calm']);
+    assert.deepEqual(move(1000), ['garden.webp', 'shy']);
+    assert.deepEqual(move(0), ['room.png', 'joy']);
+    chat[0].mes = 'Removed';
+    reader.refresh();
+    tick(1);
+    assert.deepEqual(frame(), [null, 'joy']);
+});
+
+test('inline expressions share a trailing scene, and edits refresh both at the current position', t => {
+    const chat = [
+        { mes: '<expression>joy</expression>A<expression>sad</expression>B[scene:hall]', paragraphs: ['A', 'B'] },
+        { mes: 'End [scene:room.png]' },
+    ];
+    const { frame, reader, tick } = setup(t, chat, 'text');
+    assert.deepEqual(frame(), ['hall.png', 'sad']);
+    chat[0].mes = 'AB <expression>shy</expression> [scene:garden]';
+    reader.refresh();
+    tick(1);
+    assert.deepEqual(frame(), [null, 'shy']);
+});
+
+test('custom scene rules exclude reasoning, unfinished drafts and unknown files', () => {
+    const custom = { ...rules, regex: compileSceneRule({ mode: 'html_tag', tag: 'bg' }).regex };
+    const committed = '<think><bg>hall</bg></think><bg>room</bg><bg>missing</bg>';
+    const raw = committed + '<bg>garden.png</bg><expression>shy</expression>';
+    const cues = readingCues(raw, custom, committed);
+    assert.deepEqual(cues.map(cue => cue.scene).filter(Boolean), ['room.png']);
+    assert.equal(cues.at(-1).label, 'shy');
+});

@@ -154,7 +154,7 @@ async function readCatalog(getRequestHeaders) {
     }
 }
 
-export function initSceneBackground({ getSettings, saveSettings, getContext, getRequestHeaders, setPrompt, onLayerChanged }) {
+export function initSceneBackground({ getSettings, saveSettings, getContext, getRequestHeaders, setPrompt, onLayerChanged, refreshReader }) {
     const controls = id => $(`#fe_scene_${id}`);
     const $panel = $('#fe_settings_panel');
     const drawer = $panel.closest('.inline-drawer')[0];
@@ -279,16 +279,30 @@ export function initSceneBackground({ getSettings, saveSettings, getContext, get
         });
     }
 
+    function sceneText(message) {
+        if (message === draftMessage) return continuationText;
+        return stoppedDrafts.get(message) ?? message.mes ?? '';
+    }
+
+    function readingRules() {
+        return { regex: activeRule.regex, filenames: canUseFolder() ? filenames() : null, sceneText };
+    }
+
+    function showReadingScene(filename) {
+        if (getSettings().readingMode && canUseFolder() && !preview) showFilename(filename);
+    }
+
     function applyHistory() {
         if (!canUseFolder()) {
             removeLayer();
-            return;
+        } else if (preview) {
+            showFilename(preview);
+        } else if (getSettings().readingMode) {
+            // The reader owns the position, even when the catalog arrives late.
+            refreshReader();
+        } else {
+            showFilename(findHistoryScene(getContext().chat, activeRule.regex, filenames(), sceneText));
         }
-        const active = findHistoryScene(getContext().chat, activeRule.regex, filenames(), message => {
-            if (message === draftMessage) return continuationText;
-            return stoppedDrafts.get(message) ?? message.mes;
-        });
-        showFilename(preview ?? active);
     }
 
     async function refreshCatalog(allowRetry = true) {
@@ -671,6 +685,6 @@ export function initSceneBackground({ getSettings, saveSettings, getContext, get
     return {
         onChatChanged, onSettingsChanged, beforeGeneration, onGeneration, onStreamToken,
         onGenerationStopped, onMessageReceived, onMessageChanged, applyHistory,
-        hasLayer: () => layer !== null, setParallax,
+        readingRules, showReadingScene, hasLayer: () => layer !== null, setParallax,
     };
 }

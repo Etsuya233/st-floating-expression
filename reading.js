@@ -1,21 +1,39 @@
+import { matchSceneFilename } from './scene-background.js';
+
 // A display-only Regex script can remove every tag before the Markdown is
 // rendered. Keep the markers from chat history and align the following speech
 // with real text nodes. Never write markers into SillyTavern's saved messages.
 const tag = /<expression\s*>\s*([^<>]+?)\s*<\/expression\s*>/gi;
 
-export function readingCues(raw) {
-    const text = raw.replace(/<(think|reasoning)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi, '');
+function withoutReasoning(raw) {
+    return raw.replace(/<(think|reasoning)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi, '');
+}
+
+export function readingCues(raw, rules, committed = raw) {
+    const text = withoutReasoning(raw);
     const cues = [];
     for (const match of text.matchAll(tag)) {
         const parts = match[1].split(/[|｜]/).map(part => part.trim());
         if (parts.length > 2 || parts.some(part => !part)) continue;
         const label = parts.pop();
-        const previous = cues.at(-1);
-        if (previous) previous.speech = text.slice(previous.start, match.index);
-        const prefix = previous ? '' : text.slice(0, match.index);
-        cues.push({ name: parts[0] || '', label, prefix, start: match.index + match[0].length });
+        cues.push({ name: parts[0] || '', label, index: match.index, start: match.index + match[0].length });
     }
-    if (cues.length) cues.at(-1).speech = text.slice(cues.at(-1).start);
+    if (rules) {
+        // Keep draft tags out of the visible text, but only display committed scenes.
+        const limit = committed === raw ? text.length : withoutReasoning(committed).length;
+        for (const match of text.matchAll(rules.regex)) {
+            const start = match.index + match[0].length;
+            const value = match[1]?.trim();
+            const scene = value && rules.filenames && start <= limit
+                ? matchSceneFilename(value, rules.filenames).filename : null;
+            cues.push({ scene, index: match.index, start });
+        }
+        cues.sort((a, b) => a.index - b.index);
+    }
+    for (const [i, cue] of cues.entries()) {
+        cue.prefix = i ? '' : text.slice(0, cue.index);
+        cue.speech = text.slice(cue.start, cues[i + 1]?.index);
+    }
     return cues;
 }
 
@@ -76,6 +94,24 @@ function locate(body, cues) {
         }
         return null;
     });
+}
+
+// Adjacent tags share the next paragraph. If all tags of one kind come
+// after the prose, they describe the whole reply, in either order.
+function textRanges(body, row, cues) {
+    const lastText = cues.findLastIndex(cue => cue.speech.trim());
+    if (lastText < 0) return cues.map(() => row);
+    const ranges = locate(body, cues);
+    for (let i = lastText - 1; i >= 0; i--) {
+        if (!cues[i].speech.trim()) ranges[i] = ranges[i + 1];
+    }
+    if (lastText === cues.length - 1) return ranges;
+    const trailingScene = cues.findIndex(cue => cue.scene) > lastText;
+    const trailingExpression = cues.findIndex(cue => cue.label) > lastText;
+    for (let i = lastText + 1; i < cues.length; i++) {
+        if (cues[i].label ? trailingExpression : trailingScene) ranges[i] = row;
+    }
+    return ranges;
 }
 
 // Find the last paragraph that crossed the reading line. Live ranges account
@@ -147,55 +183,72 @@ function createMessagePlayer(getSettings, onCue) {
     return { play, pause, stop };
 }
 
-export function createReader({ getContext, getSettings, onCue }) {
+function sameCue(a, b) {
+    return a === b || (a && b && a.message === b.message && !!a.cues === !!b.cues
+        && a.name === b.name && a.label === b.label);
+}
+
+export function createReader({ getContext, getSettings, onCue, scenes }) {
     const player = createMessagePlayer(getSettings, onCue);
     let chat, observer, resize, frame, timer;
-    let entries = [], cache = new WeakMap();
+    let entries = [], backgrounds = [], cache = new WeakMap();
     let streaming = false, dirty = true, force = true;
     let shown, pending, history;
 
     function rebuild() {
         const byMessage = getSettings().readingGranularity === 'message';
+        const rules = scenes?.readingRules();
         const messages = getContext().chat || [];
         const bodies = chat.querySelectorAll('.mes[mesid] .mes_text');
         entries = [];
-        // Carry the last cue into untagged text at the start of loaded history.
+        backgrounds = [];
+        // The last expression and location may come from different unloaded replies.
         const first = Number(bodies[0]?.closest('.mes').getAttribute('mesid'));
         if (history?.first !== first || history?.messages !== messages) {
-            let last;
-            for (let id = Math.min(first, messages.length) - 1; id >= 0 && !last; id--) {
+            let last, scene;
+            for (let id = Math.min(first, messages.length) - 1; id >= 0; id--) {
                 const message = messages[id];
                 if (!message || message.is_user || message.is_system) continue;
-                const cue = readingCues(message.mes || '').at(-1);
-                if (cue) last = { name: cue.name, label: cue.label, message };
+                const cues = readingCues(message.mes || '', rules, rules?.sceneText(message));
+                const cue = cues.findLast(item => item.label);
+                if (!last && cue) last = { name: cue.name, label: cue.label, message };
+                scene ??= cues.findLast(item => item.scene)?.scene;
+                if (last && (scene || !rules?.filenames)) break;
             }
-            history = { first, messages, last };
+            history = { first, messages, last, scene };
         }
         let last = history.last;
         if (last) entries.push(last);
+        if (history.scene) backgrounds.push({ scene: history.scene });
         for (const body of bodies) {
             const row = body.closest('.mes');
             const message = messages[row.getAttribute('mesid')];
             if (!message || message.is_user || message.is_system) continue;
             if (streaming && !getSettings().streamDetection && message === messages.at(-1)) continue;
             const raw = message.mes || '';
+            const committed = rules?.sceneText(message);
             let data = cache.get(body);
-            if (data?.raw !== raw) {
-                const cues = readingCues(raw);
-                data = { raw, cues };
+            if (data?.raw !== raw || data.committed !== committed
+                || data.regex !== rules?.regex || data.files !== rules?.filenames) {
+                const cues = readingCues(raw, rules, committed);
+                data = { raw, committed, regex: rules?.regex, files: rules?.filenames, cues };
                 cache.set(body, data);
             }
             if (byMessage) {
-                const cues = data.cues.map(({ name, label }) => ({ name, label, message }));
+                const scene = data.cues.findLast(cue => cue.scene)?.scene;
+                if (scene) backgrounds.push({ scene, range: row });
+                const cues = data.cues.filter(cue => cue.label).map(({ name, label }) => ({ name, label, message }));
                 if (cues.length) last = cues.at(-1);
                 else if (last) cues.push(last);
                 entries.push({ message, range: row, cues });
                 continue;
             }
-            data.ranges ??= data.cues.length ? locate(body, data.cues) : [];
+            data.ranges ??= textRanges(body, row, data.cues);
             data.cues.forEach((cue, index) => {
                 const range = data.ranges[index];
-                if (range) entries.push({ name: cue.name, label: cue.label, message, range });
+                if (!range) return;
+                if (cue.scene) backgrounds.push({ scene: cue.scene, range });
+                if (cue.label) entries.push({ name: cue.name, label: cue.label, message, range });
             });
         }
         dirty = false;
@@ -212,34 +265,38 @@ export function createReader({ getContext, getSettings, onCue }) {
         const bottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight <= 2;
         const index = activeIndex(entries, line, bottom);
         const cue = entries[index] || null;
-        const same = other => other === cue || (other && cue && other.message === cue.message
-            && !!other.cues === !!cue.cues
-            && other.name === cue.name && other.label === cue.label);
+        const scene = backgrounds[activeIndex(backgrounds, line, bottom)]?.scene ?? null;
+        const target = { cue, scene };
+        const same = other => other && other.scene === scene && sameCue(other.cue, cue);
         if (!force && same(pending)) {
-            pending = cue;
+            pending = target;
             return;
         }
         const interrupted = pending !== undefined;
         clearTimeout(timer);
         pending = undefined;
         if (!force && same(shown)) {
-            if (cue?.cues && (shown !== cue || interrupted)) player.play(cue, false);
-            shown = cue;
+            if (cue?.cues && (shown.cue !== cue || interrupted)) player.play(cue, false);
+            shown = target;
             return;
         }
-        function emit(target, immediate) {
-            shown = target;
+        function emit(next, immediate) {
+            const previous = shown;
+            shown = next;
             pending = undefined;
-            if (target?.cues) player.play(target, immediate);
+            if (immediate || previous?.scene !== next.scene) scenes?.showReadingScene(next.scene);
+            if (next.cue?.cues) player.play(next.cue, immediate);
             else {
                 player.stop();
-                onCue(target, [entries[index + 1], entries[index - 1]].filter(entry => entry && !entry.cues));
+                if (immediate || !sameCue(previous?.cue, next.cue)) {
+                    onCue(next.cue, [entries[index + 1], entries[index - 1]].filter(entry => entry && !entry.cues));
+                }
             }
         }
-        if (force) emit(cue, true);
+        if (force) emit(target, true);
         else {
             player.pause();
-            pending = cue;
+            pending = target;
             timer = setTimeout(() => emit(pending, false), 90);
         }
         force = false;
@@ -250,6 +307,8 @@ export function createReader({ getContext, getSettings, onCue }) {
     }
 
     function refresh() {
+        clearTimeout(timer);
+        pending = undefined;
         history = undefined;
         force = dirty = true;
         schedule();
@@ -290,6 +349,7 @@ export function createReader({ getContext, getSettings, onCue }) {
         chat = frame = shown = pending = history = null;
         streaming = false;
         entries = [];
+        backgrounds = [];
         cache = new WeakMap();
     }
 

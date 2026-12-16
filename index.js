@@ -2312,12 +2312,15 @@ function detectAndRenderFromLastMessage() {
     clearTimeout(streamDebounceTimer);
     if (getSettings().enabled && getSettings().readingMode) {
         if (reader) return reader.refresh();
-        reader = createReader({ getContext, getSettings, onCue: renderReadingCue });
+        reader = createReader({ getContext, getSettings, onCue: renderReadingCue, scenes: sceneBackground });
         reader.setStreaming(generating);
         reader.start();
         return;
     }
-    if (reader) stopReading();
+    if (reader) {
+        stopReading();
+        sceneBackground?.applyHistory();
+    }
     const context = getContext();
     const lastMsg = context.chat?.slice().reverse().find(m =>
         !m.is_user && !m.is_system
@@ -2446,6 +2449,7 @@ jQuery(async () => {
         getContext,
         getRequestHeaders,
         onLayerChanged: syncParallax,
+        refreshReader: () => reader?.refresh(),
         setPrompt: (value, filter = null) => {
             setExtensionPrompt(`${EXTENSION_NAME}-scene`, value, extension_prompt_types.IN_CHAT, 0, false, undefined, filter);
         },
