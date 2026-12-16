@@ -1,14 +1,25 @@
 const HIDE_READING_TAGS = /<expression\s*>[^<>]+<\/expression\s*>/gi.toString();
 
-export function setupReadingSettings({ getSettings, save, onChange }) {
+export function setupReadingSettings({ getSettings, setBadge, save, onChange }) {
     const mode = document.getElementById('fe_reading_mode');
     const options = document.getElementById('fe_reading_options');
     const line = document.getElementById('fe_reading_line');
     const percent = document.getElementById('fe_reading_percent');
     const people = document.getElementById('fe_reading_people');
+    const title = document.getElementById('fe_reading_names_title');
     const template = document.getElementById('fe_reading_row');
     const add = document.getElementById('fe_reading_add');
     const hint = document.getElementById('fe_reading_hint');
+
+    function syncMode() {
+        options.hidden = !mode.checked;
+        setBadge($('#fe_reading_badge'), mode.checked ? 'On' : 'Off', mode.checked ? 'active' : 'muted');
+    }
+
+    function updateCount() {
+        const count = people.childElementCount;
+        title.textContent = count ? `Character names (${count})` : 'Character names';
+    }
 
     function changed() {
         save();
@@ -34,6 +45,7 @@ export function setupReadingSettings({ getSettings, save, onChange }) {
             const settings = getSettings();
             settings.readingPeople = settings.readingPeople.filter(item => item !== person);
             row.remove();
+            updateCount();
             changed();
         });
         people.append(row);
@@ -43,18 +55,19 @@ export function setupReadingSettings({ getSettings, save, onChange }) {
     function sync() {
         const settings = getSettings();
         mode.checked = settings.readingMode;
-        options.hidden = !mode.checked;
+        syncMode();
         line.value = settings.readingLine;
         percent.value = line.value + '%';
         add.disabled = !settings.spritePacks.length;
         hint.textContent = add.disabled ? 'Add a sprite pack above to map a character.' : '';
         people.replaceChildren();
         settings.readingPeople.forEach(appendRow);
+        updateCount();
     }
 
     mode.addEventListener('change', () => {
         getSettings().readingMode = mode.checked;
-        options.hidden = !mode.checked;
+        syncMode();
         changed();
     });
     line.addEventListener('input', () => {
@@ -67,6 +80,7 @@ export function setupReadingSettings({ getSettings, save, onChange }) {
         const person = { aliases: '', folder: settings.spritePacks[0] };
         settings.readingPeople.push(person);
         appendRow(person).focus();
+        updateCount();
         save();
     });
     document.getElementById('fe_reading_copy').addEventListener('click', async () => {

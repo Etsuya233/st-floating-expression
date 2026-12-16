@@ -235,6 +235,10 @@
     margin-top: 0;
 }
 
+.floating-expression-settings #fe_reading_people {
+    container-type: inline-size;
+}
+
 .floating-expression-settings .fe-reading-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -253,6 +257,16 @@
     grid-area: 1 / 2 / 3 / 3;
     width: 40px;
     height: 40px;
+}
+
+@container (min-width: 290px) {
+    .floating-expression-settings .fe-reading-row {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    }
+
+    .floating-expression-settings .fe-reading-row .fe-icon-button {
+        grid-area: auto;
+    }
 }
 
 .floating-expression-settings #fe_reading_people:empty,

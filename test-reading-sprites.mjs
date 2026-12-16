@@ -31,6 +31,15 @@ function setup(t, decode) {
     });
 }
 
+test('expression-only tags use the current chat pack even after a named speaker', async t => {
+    const loader = setup(t, () => Promise.resolve());
+    const cue = { name: '', label: 'joy', message: { pack: 'native' } };
+    assert.equal((await loader.load({ ...cue, name: '小雪' })).path, 'yuki-v2/joy.png');
+    assert.equal((await loader.load(cue)).path, 'native/joy.png');
+    cue.message.pack = 'natsu';
+    assert.equal((await loader.load(cue)).path, 'natsu/joy.png');
+});
+
 test('falls back within the chosen pack and shares decoded neighbors', async t => {
     const paths = [];
     const loader = setup(t, path => Promise.resolve(paths.push(path)));

@@ -2425,7 +2425,7 @@ jQuery(async () => {
         },
     });
     const readingSettings = setupReadingSettings({
-        getSettings, save: saveSettings, onChange: detectAndRenderFromLastMessage,
+        getSettings, setBadge, save: saveSettings, onChange: detectAndRenderFromLastMessage,
     });
     spritePacks = initSpritePacks({
         getContext, getSettings, fetchSpritesList,

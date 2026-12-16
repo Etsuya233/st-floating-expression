@@ -74,8 +74,10 @@ line. Window and Fullscreen fade between sprites over 250 ms. Custom mode
 updates the template immediately.
 
 1. Register each character's sprite pack under **Sprite packs**.
-2. Tap **Add character**, type the name and any aliases (e.g. `小雪, Yuki`),
-   and choose the pack. Repeat for each character. These mappings apply across chats.
+2. Choose **Sprite pack for this chat** or leave **Follow chat character** selected.
+   For additional speakers, open **Character names**, tap **Add character**,
+   enter names and aliases (e.g. `小雪, Yuki`), and choose
+   a pack for each. These settings apply across chats.
 3. Ask the model to place an expression tag before each change of speaker or mood.
    Use the sprite labels from each character's pack. For example,
 
@@ -90,12 +92,13 @@ updates the template immediately.
 「哦，原来如此。」
 ```
 
-Here the third paragraph keeps 千夏 and changes her expression to joy.
+Here the third paragraph switches back to the chat's sprite pack with joy.
+To keep 千夏, repeat her name in the tag: `<expression>千夏|joy</expression>`.
 Untagged paragraphs keep the previous sprite. Reading mode uses these fixed
 tags. Turn it off to resume your regular **Detection & tags** settings.
 
-Names match aliases first, then registered pack names, ignoring case. Before
-the first named tag, a label alone uses the usual chat pack. Unknown names
+Names match aliases first, then registered pack names, ignoring case. A label
+alone always uses the chat's sprite pack, even after a named tag. Unknown names
 hide the sprite. A missing expression tries **Fallback expression** in the
 same pack. When switching chats, the new chat's history determines the speaker.
 

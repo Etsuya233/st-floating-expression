@@ -102,26 +102,19 @@ export function createReader({ getContext, getSettings, onCue }) {
         const messages = getContext().chat || [];
         const bodies = chat.querySelectorAll('.mes[mesid] .mes_text');
         entries = [];
-        let name = '';
-        // A label-only cue can inherit its speaker from outside loaded history.
+        // Carry the last cue into untagged text at the start of loaded history.
         const first = Number(bodies[0]?.closest('.mes').getAttribute('mesid'));
         if (history?.first !== first || history?.messages !== messages) {
             let last;
-            for (let id = Math.min(first, messages.length) - 1; id >= 0 && !name; id--) {
+            for (let id = Math.min(first, messages.length) - 1; id >= 0 && !last; id--) {
                 const message = messages[id];
                 if (!message || message.is_user || message.is_system) continue;
-                for (const cue of readingCues(message.mes || '').reverse()) {
-                    last ??= { label: cue.label, message };
-                    if (cue.name) {
-                        name = cue.name;
-                        break;
-                    }
-                }
+                const cue = readingCues(message.mes || '').at(-1);
+                if (cue) last = { name: cue.name, label: cue.label, message };
             }
-            history = { first, messages, last, name };
+            history = { first, messages, last };
         }
-        name = history.name;
-        if (history.last) entries.push({ ...history.last, name });
+        if (history.last) entries.push(history.last);
         for (const body of bodies) {
             const message = messages[body.closest('.mes').getAttribute('mesid')];
             if (!message || message.is_user || message.is_system) continue;
@@ -134,9 +127,8 @@ export function createReader({ getContext, getSettings, onCue }) {
                 cache.set(body, data);
             }
             data.cues.forEach((cue, index) => {
-                name = cue.name || name;
                 const range = data.ranges[index];
-                if (range) entries.push({ name, label: cue.label, message, range });
+                if (range) entries.push({ name: cue.name, label: cue.label, message, range });
             });
         }
         dirty = false;
