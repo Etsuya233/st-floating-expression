@@ -59,6 +59,9 @@ const DEFAULT_SETTINGS = {
     fallbackExpression: '',
     spritePacks: [],
     readingMode: false,
+    readingGranularity: 'text',
+    readingInterval: 3,
+    readingLoop: false,
     readingLine: 40,
     readingPeople: [],
 

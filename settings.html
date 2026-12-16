@@ -61,12 +61,29 @@
 
                         <div id="fe_reading_options" class="fe-card-body" hidden>
                             <div class="fe-field">
+                                <label for="fe_reading_granularity">Granularity</label>
+                                <select id="fe_reading_granularity" class="text_pole">
+                                    <option value="text">Text position</option>
+                                    <option value="message">Message</option>
+                                </select>
+                            </div>
+                            <div id="fe_reading_playback" class="fe-nested-body" hidden>
+                                <div class="fe-field">
+                                    <label for="fe_reading_interval">Switch interval (seconds)</label>
+                                    <input id="fe_reading_interval" class="text_pole" type="number" min="0.5" step="any" />
+                                </div>
+                                <label class="checkbox_label" for="fe_reading_loop">
+                                    <input id="fe_reading_loop" type="checkbox" />
+                                    <span>Loop expressions</span>
+                                </label>
+                            </div>
+                            <div class="fe-field">
                                 <label class="fe-range-header" for="fe_reading_line">
                                     <span>Reading line</span>
                                     <output id="fe_reading_percent" for="fe_reading_line">40%</output>
                                 </label>
                                 <input id="fe_reading_line" type="range" min="0" max="100" step="1" value="40" />
-                                <small>Switch sprites when a paragraph reaches this point in the chat.</small>
+                                <small>Switch when a paragraph or message reaches this point in the chat.</small>
                             </div>
 
                             <details class="fe-disclosure">

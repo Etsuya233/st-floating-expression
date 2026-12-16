@@ -66,11 +66,19 @@ regular sprite folder or its configured Sprites override.
 ### Follow reading position
 
 Enable **Follow reading position** under **Expression sprites** to show one
-sprite at a time as you scroll forward or back. Move **Reading line** to set
-where a paragraph triggers the change. The default is 40% from the top of
-the visible chat. The transition finishes even if you stop scrolling.
-At the bottom, the last marked paragraph wins even if it cannot reach the
-line. Window and Fullscreen fade between sprites over 250 ms. Custom mode
+sprite at a time as you scroll forward or back. **Reading line** defaults to
+40% from the top of the visible chat. Choose a **Granularity**:
+
+- **Text position** (default) follows the last marked paragraph to cross
+  the line. At the bottom, it shows the last marked paragraph.
+- **Message** starts with the first expression when an assistant message
+  reaches the line, or the latest assistant message at the bottom. Expressions
+  play in order every **Switch interval** seconds (default 3, minimum 0.5).
+  The last expression stays visible unless you enable **Loop expressions**.
+  Scrolling within the message keeps playback going. Returning to a previous
+  message restarts it. Untagged replies hold the preceding final expression.
+
+Window and Fullscreen fade between sprites over 250 ms. Custom mode
 updates the template immediately.
 
 1. Register each character's sprite pack under **Sprite packs**.

@@ -92,13 +92,70 @@ export function activeIndex(entries, line, atBottom) {
     return low - 1;
 }
 
+function createMessagePlayer(getSettings, onCue) {
+    let current, timer, position = 0;
+
+    function pause() {
+        clearTimeout(timer);
+        timer = undefined;
+    }
+
+    function stop() {
+        pause();
+        current = undefined;
+        position = 0;
+    }
+
+    function display() {
+        const { cues } = current;
+        const { readingLoop, readingInterval } = getSettings();
+        const next = position + 1 < cues.length ? position + 1 : 0;
+        const advance = cues.length > 1 && (next !== 0 || readingLoop);
+        onCue(cues[position] ?? null, advance ? [cues[next]] : []);
+        timer = undefined;
+        if (advance) {
+            const delay = Math.min(2147483647, Math.max(500, readingInterval * 1000 || 3000));
+            timer = setTimeout(() => {
+                position = (position + 1) % current.cues.length;
+                display();
+            }, delay);
+        }
+    }
+
+    function play(entry, force) {
+        if (current && current.message === entry.message) {
+            // Streaming can append tags without changing the sequence already played.
+            const unchanged = current.cues.every((cue, i) => {
+                const other = entry.cues[i];
+                return other && cue.message === other.message && cue.name === other.name && cue.label === other.label;
+            });
+            if (unchanged) {
+                current = entry;
+                const finished = position + 1 >= entry.cues.length && !getSettings().readingLoop;
+                if (!force && (timer != null || finished || entry.cues.length < 2)) return;
+            } else {
+                position = 0;
+            }
+        } else {
+            position = 0;
+        }
+        clearTimeout(timer);
+        current = entry;
+        display();
+    }
+
+    return { play, pause, stop };
+}
+
 export function createReader({ getContext, getSettings, onCue }) {
+    const player = createMessagePlayer(getSettings, onCue);
     let chat, observer, resize, frame, timer;
     let entries = [], cache = new WeakMap();
     let streaming = false, dirty = true, force = true;
     let shown, pending, history;
 
     function rebuild() {
+        const byMessage = getSettings().readingGranularity === 'message';
         const messages = getContext().chat || [];
         const bodies = chat.querySelectorAll('.mes[mesid] .mes_text');
         entries = [];
@@ -114,18 +171,28 @@ export function createReader({ getContext, getSettings, onCue }) {
             }
             history = { first, messages, last };
         }
-        if (history.last) entries.push(history.last);
+        let last = history.last;
+        if (last) entries.push(last);
         for (const body of bodies) {
-            const message = messages[body.closest('.mes').getAttribute('mesid')];
+            const row = body.closest('.mes');
+            const message = messages[row.getAttribute('mesid')];
             if (!message || message.is_user || message.is_system) continue;
             if (streaming && !getSettings().streamDetection && message === messages.at(-1)) continue;
             const raw = message.mes || '';
             let data = cache.get(body);
             if (data?.raw !== raw) {
                 const cues = readingCues(raw);
-                data = { raw, cues, ranges: cues.length ? locate(body, cues) : [] };
+                data = { raw, cues };
                 cache.set(body, data);
             }
+            if (byMessage) {
+                const cues = data.cues.map(({ name, label }) => ({ name, label, message }));
+                if (cues.length) last = cues.at(-1);
+                else if (last) cues.push(last);
+                entries.push({ message, range: row, cues });
+                continue;
+            }
+            data.ranges ??= data.cues.length ? locate(body, data.cues) : [];
             data.cues.forEach((cue, index) => {
                 const range = data.ranges[index];
                 if (range) entries.push({ name: cue.name, label: cue.label, message, range });
@@ -146,20 +213,34 @@ export function createReader({ getContext, getSettings, onCue }) {
         const index = activeIndex(entries, line, bottom);
         const cue = entries[index] || null;
         const same = other => other === cue || (other && cue && other.message === cue.message
+            && !!other.cues === !!cue.cues
             && other.name === cue.name && other.label === cue.label);
-        if (!force && same(pending)) return;
+        if (!force && same(pending)) {
+            pending = cue;
+            return;
+        }
+        const interrupted = pending !== undefined;
         clearTimeout(timer);
         pending = undefined;
-        if (!force && same(shown)) return;
-        const emit = () => {
+        if (!force && same(shown)) {
+            if (cue?.cues && (shown !== cue || interrupted)) player.play(cue, false);
             shown = cue;
+            return;
+        }
+        function emit(target, immediate) {
+            shown = target;
             pending = undefined;
-            onCue(cue, [entries[index + 1], entries[index - 1]].filter(Boolean));
-        };
-        if (force) emit();
+            if (target?.cues) player.play(target, immediate);
+            else {
+                player.stop();
+                onCue(target, [entries[index + 1], entries[index - 1]].filter(entry => entry && !entry.cues));
+            }
+        }
+        if (force) emit(cue, true);
         else {
+            player.pause();
             pending = cue;
-            timer = setTimeout(emit, 90);
+            timer = setTimeout(() => emit(pending, false), 90);
         }
         force = false;
     }
@@ -198,6 +279,7 @@ export function createReader({ getContext, getSettings, onCue }) {
     }
 
     function stop() {
+        player.stop();
         observer?.disconnect();
         resize?.disconnect();
         chat?.removeEventListener('scroll', schedule);

@@ -72,6 +72,7 @@
 
 #chat.fe-reading .mes_text expression,
 .floating-expression-settings #fe_reading_options[hidden],
+.floating-expression-settings #fe_reading_playback[hidden],
 .floating-expression-settings [role="tabpanel"][hidden],
 .floating-expression-settings #fe_scene_panel [hidden],
 .floating-expression-settings #fe_sprite_pack_thumbnails[hidden] {

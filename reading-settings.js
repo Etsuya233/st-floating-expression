@@ -3,6 +3,10 @@ const HIDE_READING_TAGS = /<expression\s*>[^<>]+<\/expression\s*>/gi.toString();
 export function setupReadingSettings({ getSettings, setBadge, save, onChange }) {
     const mode = document.getElementById('fe_reading_mode');
     const options = document.getElementById('fe_reading_options');
+    const granularity = document.getElementById('fe_reading_granularity');
+    const playback = document.getElementById('fe_reading_playback');
+    const interval = document.getElementById('fe_reading_interval');
+    const loop = document.getElementById('fe_reading_loop');
     const line = document.getElementById('fe_reading_line');
     const percent = document.getElementById('fe_reading_percent');
     const people = document.getElementById('fe_reading_people');
@@ -13,6 +17,7 @@ export function setupReadingSettings({ getSettings, setBadge, save, onChange }) 
 
     function syncMode() {
         options.hidden = !mode.checked;
+        playback.hidden = granularity.value !== 'message';
         setBadge($('#fe_reading_badge'), mode.checked ? 'On' : 'Off', mode.checked ? 'active' : 'muted');
     }
 
@@ -55,6 +60,9 @@ export function setupReadingSettings({ getSettings, setBadge, save, onChange }) 
     function sync() {
         const settings = getSettings();
         mode.checked = settings.readingMode;
+        granularity.value = settings.readingGranularity;
+        interval.value = settings.readingInterval;
+        loop.checked = settings.readingLoop;
         syncMode();
         line.value = settings.readingLine;
         percent.value = line.value + '%';
@@ -68,6 +76,22 @@ export function setupReadingSettings({ getSettings, setBadge, save, onChange }) 
     mode.addEventListener('change', () => {
         getSettings().readingMode = mode.checked;
         syncMode();
+        changed();
+    });
+    granularity.addEventListener('change', () => {
+        getSettings().readingGranularity = granularity.value;
+        syncMode();
+        changed();
+    });
+    interval.addEventListener('change', () => {
+        const settings = getSettings();
+        const seconds = interval.valueAsNumber;
+        if (Number.isFinite(seconds)) settings.readingInterval = Math.max(0.5, seconds);
+        interval.value = settings.readingInterval;
+        changed();
+    });
+    loop.addEventListener('change', () => {
+        getSettings().readingLoop = loop.checked;
         changed();
     });
     line.addEventListener('input', () => {
