@@ -70,6 +70,145 @@ function visibilityFixture(t) {
     return { watches, nodes, body, root, panel, page, desktop, memoryHost, memoryPanel };
 }
 
+function drawerFixture(t) {
+    const fixture = visibilityFixture(t);
+    const { nodes } = fixture;
+    const drawer = () => ({ classList: { contains: () => false }, getAnimations: () => [] });
+    const extensions = drawer(), characters = drawer();
+    const controls = new EventTarget();
+    const preview = { hidden: true };
+    const changes = [];
+    nodes.set('top-settings-holder', { querySelectorAll: () => [extensions, characters] });
+    nodes.set('rm_extensions_block', extensions);
+    nodes.set('fe_motion_section', controls);
+    nodes.set('fe_motion_preview', preview);
+    Object.assign(window, { innerWidth: 390, innerHeight: 844 });
+    let frame, resize;
+    const observed = new Set();
+    globalThis.ResizeObserver = class {
+        constructor(callback) { resize = callback; }
+        observe(el) { observed.add(el); }
+        disconnect() { observed.clear(); }
+    };
+    globalThis.requestAnimationFrame = fn => frame = fn;
+    globalThis.cancelAnimationFrame = () => frame = null;
+    t.after(() => {
+        delete globalThis.ResizeObserver;
+        delete globalThis.requestAnimationFrame;
+        delete globalThis.cancelAnimationFrame;
+    });
+    observeMotionVisibility((motion, reading) => changes.push([motion, reading]));
+    function measure(target, open, height, width = 390) {
+        assert.ok(observed.has(target));
+        target.classList = { contains: name => name === 'openDrawer' && open };
+        resize([{ target, contentRect: { height, width } }]);
+    }
+    return { ...fixture, changes, extensions, characters, controls, preview, observed, measure, paint: () => frame?.() };
+}
+
+test('only large mobile drawers pause, through closing transitions and drawer switches', t => {
+    const { changes, measure, extensions, characters, paint, observed, desktop } = drawerFixture(t);
+    measure(extensions, true, 270);
+    measure(characters, true, 799, 180);
+    assert.deepEqual(changes, []);
+    measure(extensions, true, 799);
+    measure(extensions, false, 100);
+    paint();
+    assert.deepEqual(changes, [[true, true]]);
+    measure(extensions, false, 0);
+    measure(characters, true, 799);
+    paint();
+    assert.deepEqual(changes, [[true, true]]);
+    measure(characters, false, 0);
+    paint();
+    assert.deepEqual(changes.at(-1), [false, false]);
+    measure(characters, true, 799);
+    desktop.matches = true;
+    desktop.dispatchEvent(new Event('change'));
+    assert.equal(observed.size, 0);
+    assert.deepEqual(changes.slice(-2), [[true, true], [false, false]]);
+});
+
+test('a mobile drawer still covers the layout viewport when content overflows', t => {
+    const { changes, measure, page, characters } = drawerFixture(t);
+    page.documentElement = { clientWidth: 390, clientHeight: 844 };
+    window.innerWidth = 1100;
+    measure(characters, true, 799);
+    assert.deepEqual(changes, [[true, true]]);
+});
+
+test('wait for the incoming drawer to settle before resuming across a gap', async t => {
+    const { changes, measure, extensions, characters, paint } = drawerFixture(t);
+    const transition = Promise.withResolvers();
+    characters.getAnimations = () => [{ transitionProperty: 'height', playState: 'running', finished: transition.promise }];
+    measure(extensions, true, 799);
+    measure(characters, true, 30);
+    measure(extensions, false, 0);
+    paint();
+    assert.deepEqual(changes, [[true, true]]);
+    measure(characters, true, 799);
+    characters.getAnimations = () => [];
+    transition.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    paint();
+    assert.deepEqual(changes, [[true, true]]);
+    measure(characters, false, 0);
+    paint();
+    assert.deepEqual(changes.at(-1), [false, false]);
+});
+
+test('an interrupted display transition releases the pause even without transitionend', async t => {
+    const { changes, measure, extensions, paint } = drawerFixture(t);
+    const transition = Promise.withResolvers();
+    measure(extensions, true, 799);
+    extensions.getAnimations = () => [{ transitionProperty: 'display', playState: 'running', finished: transition.promise }];
+    measure(extensions, false, 0);
+    paint();
+    assert.deepEqual(changes, [[true, true]]);
+    transition.reject(new Error('cancelled'));
+    await Promise.resolve();
+    await Promise.resolve();
+    paint();
+    assert.deepEqual(changes.at(-1), [false, false]);
+});
+
+test('motion editing previews without advancing reading or overriding Phone, Memory or hidden tabs', t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { changes, measure, extensions, controls, preview, page, paint, nodes, watches, body, memoryHost, memoryPanel, panel, root } = drawerFixture(t);
+    measure(extensions, true, 799);
+    assert.equal(preview.hidden, false);
+    controls.dispatchEvent(new Event('input'));
+    assert.deepEqual(changes.at(-1), [false, true]);
+    t.mock.timers.tick(5000);
+    controls.dispatchEvent(new Event('input'));
+    t.mock.timers.tick(5000);
+    assert.equal(changes.length, 2);
+    t.mock.timers.tick(1000);
+    assert.deepEqual(changes.at(-1), [true, true]);
+    page.hidden = true;
+    page.dispatchEvent(new Event('visibilitychange'));
+    controls.dispatchEvent(new Event('input'));
+    assert.equal(changes.length, 3);
+    nodes.set('ste-phone-host', { shadowRoot: root });
+    nodes.set('ste-phone-panel', panel);
+    nodes.set('ste-memory-frontend-host', memoryHost);
+    nodes.set('ste-memory-app', memoryPanel);
+    watches.get(body).callback();
+    page.hidden = false;
+    page.dispatchEvent(new Event('visibilitychange'));
+    measure(extensions, false, 0);
+    paint();
+    assert.ok(preview.hidden);
+    panel.open = false;
+    watches.get(panel).callback();
+    assert.equal(changes.length, 3);
+    memoryPanel.ariaHidden = 'true';
+    watches.get(memoryPanel).callback();
+    t.mock.timers.tick(6000);
+    assert.deepEqual(changes.slice(3), [[false, false]]);
+});
+
 test('motion resumes only when the page is visible and STE Phone is closed', t => {
     const { watches, nodes, body, root, panel, page } = visibilityFixture(t);
     const changes = [];

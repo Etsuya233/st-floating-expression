@@ -191,6 +191,7 @@ const ADJUST_HANDLES = ['nw', 'ne', 'sw', 'se'];
 
 const reducedMotionMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
 let motionPaused = false;
+let readingPaused = false;
 // ── State ────────────────────────────────────────────────────
 /** @type {Map<string, Promise<{label: string, path: string}[] | null>>} */
 const spriteCache = new Map();
@@ -1180,6 +1181,10 @@ function updateParallaxStatus() {
             tone = 'warn';
             detail = 'Your system asks for reduced motion.';
             warning = true;
+        } else if (motionPaused && !showGrant) {
+            badge = 'Paused';
+            tone = 'muted';
+            detail = 'Preview motion or return to the chat to resume.';
         } else if (!wantsMotion) {
             badge = status.running ? 'Pointer' : 'Waiting';
             tone = status.running ? 'active' : 'waiting';
@@ -1332,6 +1337,9 @@ function updateBreathingStatus() {
             tone = 'warn';
             detail = 'Your system asks for reduced motion.';
             warning = true;
+        } else if (motionPaused) {
+            badge = 'Paused';
+            detail = 'Preview motion or return to the chat to resume.';
         } else if (!isBreathingRunning()) {
             badge = 'Waiting';
             tone = 'waiting';
@@ -2326,7 +2334,7 @@ function detectAndRenderFromLastMessage() {
     if (getSettings().enabled && getSettings().readingMode) {
         if (reader) return reader.refresh();
         reader = createReader({
-            getContext, getSettings, onCue: renderReadingCue, scenes: sceneBackground, paused: motionPaused,
+            getContext, getSettings, onCue: renderReadingCue, scenes: sceneBackground, paused: readingPaused,
         });
         reader.start();
         return;
@@ -2475,11 +2483,12 @@ jQuery(async () => {
     });
 
     // 5. Bind events
-    observeMotionVisibility(paused => {
+    observeMotionVisibility((paused, pauseReading) => {
+        motionTrace?.mark(paused ? 'pause' : pauseReading ? 'preview' : 'resume');
         motionPaused = paused;
-        motionTrace?.mark(paused ? 'pause' : 'resume');
-        if (reader && paused) ++spriteRenderVersion;
-        reader?.setPaused(paused);
+        if (reader && pauseReading && !readingPaused) ++spriteRenderVersion;
+        readingPaused = pauseReading;
+        reader?.setPaused(pauseReading);
         syncSpriteMotion();
     });
     eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);

@@ -429,6 +429,7 @@
                     <div class="fe-section-title">
                         <i class="fa-solid fa-wind"></i>
                         <span>Motion</span>
+                        <button id="fe_motion_preview" type="button" class="menu_button" hidden>Preview 6 s</button>
                     </div>
 
                     <div id="fe_breathing_card" class="fe-card">
@@ -540,7 +541,7 @@
                             <details class="fe-disclosure">
                                 <summary>Motion diagnostics</summary>
                                 <div class="fe-disclosure-body">
-                                    <small>Start recording, tilt the phone, open and close a panel, then tap the chat. Recording stops after 30 seconds. Only timing and event counts are kept on this page.</small>
+                                    <small>Tilt the phone, open and close a panel, wait a few seconds, then tap the chat. Records frame timing, event counts, panel names and focus or hover changes locally for up to 30 seconds. No chat text or sensor values.</small>
                                     <button type="button" id="fe_trace_start" class="menu_button">Record 30 s</button>
                                     <textarea id="fe_trace_result" class="text_pole" aria-label="Motion report" readonly hidden rows="8"></textarea>
                                 </div>

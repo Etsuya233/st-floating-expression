@@ -282,11 +282,13 @@ icon in the **Parallax** card header puts every parallax value back to its
 default after a confirmation.
 
 **Motion diagnostics** records up to 30 seconds on demand. Start recording,
-tilt the device, open and close the panel that causes stutter, keep tilting,
-then tap the chat. Return to the same section for the report. Each row shows
+tilt the device, open and close the panel that causes stutter, keep tilting
+for five seconds, then tap the chat. Return to the same section for the report. Each row shows
 elapsed time, sample length, browser frame callbacks, the 95th percentile
-callback interval, sensor event counts, parallax frames and the input source.
-Event times are milliseconds from the start. A paused or settled spring
+and longest callback intervals, sensor event counts, parallax frames and the input source.
+Event times are milliseconds from the start. Look for drawer open and close,
+transition end or cancellation, focus and hover changes, pause, preview and resume.
+Panel names use fixed categories. A paused or settled spring
 can report zero parallax frames. The report stays on this page and contains
 no chat text or sensor values. Recording itself requests animation frames,
 so leave it off for idle power tests.
@@ -299,7 +301,14 @@ Nothing about it follows the chat, so it keeps moving while the model is quiet.
 Idle breathing redraws at up to 15 frames per second. Parallax still follows
 motion independently. Both effects and reading playback pause while the tab
 is hidden, the STE Phone dialog is open, or STE Memory covers a narrow screen
-(under 768 CSS pixels). They resume when the chat is visible again.
+(under 768 CSS pixels). On narrow screens a top drawer, such as Characters or
+Extensions, pauses playback when it fills at least 80% of the screen width
+and 55% of its height. Closing the drawer resumes playback after it disappears.
+Small drawers and desktop sidebars leave playback running.
+
+When Extensions covers the chat, change a Motion control or tap **Preview 6 s**
+to see the effects. Each adjustment renews the six-second preview. Reading
+playback stays paused until you return to the chat.
 
 1. Turn on **Breathing** under **Motion**
 2. Set **Rate** (breaths per minute — 12 is a calm resting rate) and **Depth**
@@ -362,6 +371,7 @@ node --test test-scene-background.mjs
 node --test test-reading*.mjs
 node --test test-parallax.mjs
 node --test test-motion-rendering.mjs
+node --test test-motion-diagnostics.mjs
 ```
 
 ## Requirements
