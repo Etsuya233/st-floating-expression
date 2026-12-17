@@ -83,6 +83,7 @@ let stillAnchor = null;
 let anchorTime = 0;
 /** Wakes the loop once the stillness delay has passed. */
 let wakeUpTimer = null;
+let wakeUpAt = 0;
 /** Fades the remaining slide during a large-angle recenter. */
 let recenterWeight = 1;
 
@@ -423,19 +424,27 @@ function isAdapting() {
  * quiet for good at that point.
  */
 function armRecenterWakeUp() {
-    // An earlier wake-up rechecks the current posture and delay. A steady
-    // stream of identical readings must not keep replacing the same timer.
-    if (wakeUpTimer !== null) return;
-    if (!running || !neutral || !latestPose) return;
+    if (!running || !neutral || !latestPose || !stillAnchor) return;
     const params = readParams();
     if (!params.autoRecenter) return;
+    // Keep an earlier wake-up: it will recheck the posture and delay.
+    // Only a shorter wait needs to replace an already scheduled timer.
+    const deadline = anchorTime + params.recenterDelay;
+    if (wakeUpTimer !== null && wakeUpAt <= deadline) return;
     if (angleBetween(neutral, latestPose) <= recenterFinishAngle()) return;
 
-    const remaining = Math.max(0, params.recenterDelay - stillnessMs());
+    if (wakeUpTimer !== null) clearTimeout(wakeUpTimer);
+    wakeUpAt = deadline;
+    const remaining = Math.max(0, deadline - performance.now());
     wakeUpTimer = setTimeout(() => {
         wakeUpTimer = null;
         requestTick();
     }, remaining + FRAME_MS);
+}
+
+/** Settings can change after the last sensor event. */
+export function refreshRecenterTiming() {
+    if (latestPose) requestTick();
 }
 
 function updateTiltTarget() {

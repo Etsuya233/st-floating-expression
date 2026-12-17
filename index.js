@@ -23,6 +23,7 @@ import {
     getParallaxStatus,
     getParallaxTilt,
     recenterParallax,
+    refreshRecenterTiming,
     requestMotionAccess,
     resolveSource,
     startParallax,
@@ -860,6 +861,7 @@ function bindSettingsListeners() {
             const value = parse($(this).val());
             if (!Number.isFinite(value)) return;
             getSettings().fullscreen.parallax[key] = value;
+            if (key === 'recenterDelay') refreshRecenterTiming();
             saveSettings();
             onParallaxChanged();
         });
@@ -874,6 +876,7 @@ function bindSettingsListeners() {
     ]) {
         $(selector).on('change', function () {
             getSettings().fullscreen.parallax[key] = !!$(this).prop('checked');
+            if (key === 'autoRecenter') refreshRecenterTiming();
             saveSettings();
             onParallaxChanged();
         });

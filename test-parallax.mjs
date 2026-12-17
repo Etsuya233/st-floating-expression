@@ -12,7 +12,7 @@ globalThis.window = Object.assign(new EventTarget(), {
 });
 globalThis.document = Object.assign(new EventTarget(), { documentElement: new EventTarget(), hidden: false });
 globalThis.screen = { orientation: Object.assign(new EventTarget(), { angle: 0 }) };
-const { getParallaxTilt, getParallaxStatus, recenterParallax, startParallax, stopParallax } = await import('./parallax.js');
+const { getParallaxTilt, getParallaxStatus, recenterParallax, refreshRecenterTiming, startParallax, stopParallax } = await import('./parallax.js');
 
 function start(t, options = {}, source = 'motion') {
     let now = 0;
@@ -108,6 +108,35 @@ test('steady sensor readings share one wake-up while the spring is parked', t =>
     assert.equal(setTimeout.mock.callCount(), 1);
     advance(1700);
     assert.equal(getParallaxStatus().recentring, true);
+});
+
+test('a shorter delay advances the wake-up even if sensor readings then stop', t => {
+    const options = { recenterDelay: 5000 };
+    const { orient, advance } = start(t, options);
+    orient(0, 90, 0);
+    orient(20, 90, 0);
+    advance(3200);
+    assert.equal(setTimeout.mock.callCount(), 1);
+
+    options.recenterDelay = 3500;
+    orient(20, 90, 0);
+    advance(200);
+    assertHorizontal();
+    advance(1300);
+    assert.ok(getParallaxTilt().x < 0.6);
+});
+
+test('a settings change can start recentering without another sensor event', t => {
+    const options = { recenterDelay: 5000 };
+    const { orient, advance } = start(t, options);
+    orient(0, 90, 0);
+    orient(20, 90, 0);
+    advance(3200);
+    assertHorizontal();
+    options.recenterDelay = 1500;
+    refreshRecenterTiming();
+    advance(1200);
+    assert.ok(getParallaxTilt().x < 0.6);
 });
 
 test('rotating the phone in the screen plane restarts the recenter delay', t => {
