@@ -23,17 +23,21 @@ export function setMotionTransform(element, transform) {
     }
 }
 
-/** STE Phone mounts asynchronously and keeps the same dialog between opens.
- * Only watch the body for host changes, then the dialog's own open flag.
- * Do not subscribe to the chat stream or Phone's app DOM.
+/** Both plugins mount asynchronously and keep their panels between opens.
+ * Watch host changes and panel visibility, never the chat or app contents.
+ * Memory covers the viewport below its desktop window breakpoint.
  */
 export function observeMotionVisibility(onChange) {
+    const desktop = window.matchMedia('(min-width: 768px)');
     let root;
     let panel;
+    let memoryHost;
+    let memoryPanel;
     let paused = false;
 
     function refresh() {
-        const next = document.hidden || !!panel?.open;
+        const memoryCoversChat = !desktop.matches && memoryPanel?.getAttribute('aria-hidden') === 'false';
+        const next = document.hidden || !!panel?.open || memoryCoversChat;
         if (next === paused) return;
         paused = next;
         onChange(paused);
@@ -52,15 +56,36 @@ export function observeMotionVisibility(onChange) {
         refresh();
     }
 
-    function bindHost() {
+    const memoryHostObserver = new MutationObserver(bindMemory);
+    const memoryObserver = new MutationObserver(refresh);
+    function bindMemory() {
+        const next = memoryHost?.querySelector('#ste-memory-app');
+        if (memoryPanel === next) return;
+        memoryObserver.disconnect();
+        memoryPanel = next;
+        if (memoryPanel) {
+            memoryObserver.observe(memoryPanel, { attributeFilter: ['aria-hidden'] });
+        }
+        refresh();
+    }
+
+    function bindHosts() {
+        const host = document.getElementById('ste-memory-frontend-host');
+        if (host !== memoryHost) {
+            memoryHostObserver.disconnect();
+            memoryHost = host;
+            if (memoryHost) memoryHostObserver.observe(memoryHost, { childList: true });
+            bindMemory();
+        }
         const next = document.getElementById('ste-phone-host')?.shadowRoot;
         if (next === root) return;
         root = next;
         bindDialog();
     }
 
-    new MutationObserver(bindHost).observe(document.body, { childList: true });
+    new MutationObserver(bindHosts).observe(document.body, { childList: true });
+    desktop.addEventListener('change', refresh);
     document.addEventListener('visibilitychange', refresh);
-    bindHost();
+    bindHosts();
     refresh();
 }

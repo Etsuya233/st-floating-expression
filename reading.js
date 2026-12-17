@@ -223,7 +223,7 @@ function readHistory(messages, first, rules) {
     return { first, messages, last, scene, sources };
 }
 
-export function createReader({ getContext, getSettings, onCue, scenes }) {
+export function createReader({ getContext, getSettings, onCue, scenes, paused = false }) {
     const player = createMessagePlayer(getSettings, onCue);
     let chat, observer, resize, frame, timer;
     let entries = [], backgrounds = [], cache = new WeakMap();
@@ -345,7 +345,20 @@ export function createReader({ getContext, getSettings, onCue, scenes }) {
     }
 
     function schedule() {
-        if (chat && frame == null) frame = requestAnimationFrame(update);
+        if (!paused && chat && frame == null) frame = requestAnimationFrame(update);
+    }
+
+    function setPaused(value) {
+        if (paused === value) return;
+        paused = value;
+        // Keep tracking edits while covered. Reconcile the reading line once
+        // on return, retaining the current expression in an unchanged message.
+        if (!paused) return refresh();
+        player.pause();
+        clearTimeout(timer);
+        pending = undefined;
+        cancelAnimationFrame(frame);
+        frame = null;
     }
 
     function refresh() {
@@ -415,5 +428,5 @@ export function createReader({ getContext, getSettings, onCue, scenes }) {
         if (!value) refresh();
     }
 
-    return { start, stop, refresh, onMessageChanged, onMessageReceived, setStreaming };
+    return { start, stop, refresh, onMessageChanged, onMessageReceived, setStreaming, setPaused };
 }

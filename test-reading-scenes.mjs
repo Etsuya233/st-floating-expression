@@ -9,7 +9,7 @@ const rules = {
     sceneText: message => message.mes,
 };
 
-function setup(t, chat, mode, first = 0, sceneRules = rules) {
+function setup(t, chat, mode, first = 0, sceneRules = rules, paused = false) {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const tick = ms => t.mock.timers.tick(ms);
     const settings = { readingGranularity: mode, readingInterval: 0.5, readingLoop: true };
@@ -52,6 +52,7 @@ function setup(t, chat, mode, first = 0, sceneRules = rules) {
     globalThis.MutationObserver = globalThis.ResizeObserver;
     const context = { chat };
     const reader = createReader({
+        paused,
         getContext: () => context, getSettings: () => settings,
         onCue: cue => { label = cue?.label; },
         scenes: { readingRules: () => sceneRules, showReadingScene: value => { scene = value; } },
@@ -68,6 +69,46 @@ function setup(t, chat, mode, first = 0, sceneRules = rules) {
     }
     return { move, frame, tick, reader, context, settings };
 }
+
+test('a covered reader waits for visibility, then resumes the current expression without skipping ahead', t => {
+    const { reader, frame, tick } = setup(t, [
+        { mes: '[scene:room.png]<expression>joy</expression><expression>calm</expression>' },
+    ], 'message', 0, rules, true);
+    tick(1000);
+    assert.deepEqual(frame(), [undefined, undefined]);
+    reader.setPaused(false);
+    tick(1);
+    assert.deepEqual(frame(), ['room.png', 'joy']);
+    tick(500);
+    assert.deepEqual(frame(), ['room.png', 'calm']);
+    reader.setPaused(true);
+    tick(500);
+    assert.deepEqual(frame(), ['room.png', 'calm']);
+    reader.setPaused(false);
+    tick(1);
+    assert.deepEqual(frame(), ['room.png', 'calm']);
+    tick(500);
+    assert.deepEqual(frame(), ['room.png', 'joy']);
+});
+
+test('a covered reader defers refresh and follows the latest scroll position and edit on return', t => {
+    const chat = [
+        { mes: '[scene:room.png]<expression>joy</expression>' },
+        { mes: '[scene:hall.png]<expression>sad</expression>' },
+    ];
+    const { reader, frame, tick, move } = setup(t, chat, 'text');
+    assert.deepEqual(frame(), ['room.png', 'joy']);
+    reader.refresh();
+    reader.setPaused(true);
+    move(500);
+    chat[1].mes = '[scene:garden.png]<expression>calm</expression>';
+    reader.onMessageChanged(1);
+    tick(1000);
+    assert.deepEqual(frame(), ['room.png', 'joy']);
+    reader.setPaused(false);
+    tick(1);
+    assert.deepEqual(frame(), ['garden.png', 'calm']);
+});
 
 for (const mode of ['message', 'text']) {
     test(`${mode}: stream detection off only skips an active assistant draft`, t => {

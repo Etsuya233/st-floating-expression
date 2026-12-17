@@ -1,7 +1,5 @@
 // Regression suite for the breathing engine. Dependency-free, like the
-// detection suite. The module animates through requestAnimationFrame, which
-// Node does not have, so the test lends it a queue it can step by hand and a
-// run of frames plays out exactly, at 60 fps.
+// detection suite. Advance a simulated idle timer and optional parallax frames.
 import {
     breathOffset,
     getBreathingOffset,
@@ -82,19 +80,25 @@ ok('a variation of 1 lets deep and shallow breaths through', spread > PARAMS.dep
 
 console.log('\n── Loop ──');
 
-let pendingFrame = null;
+let timer = null;
 let clock = 0;
-globalThis.requestAnimationFrame = (fn) => { pendingFrame = fn; return 1; };
-globalThis.cancelAnimationFrame = () => { pendingFrame = null; };
+globalThis.performance = { now: () => clock };
+globalThis.setInterval = (fn, ms) => {
+    if (timer) throw new Error('duplicate breathing timer');
+    timer = { fn, ms, due: clock + ms };
+    return timer;
+};
+globalThis.clearInterval = id => { if (timer === id) timer = null; };
 
-/** Plays frames at 60 fps for a stretch of wall clock. */
-function stepFrames(totalMs) {
-    const frame = 1000 / 60;
-    for (let elapsed = 0; elapsed < totalMs; elapsed += frame) {
-        clock += frame;
-        const step = pendingFrame;
-        pendingFrame = null;
-        if (step) step(clock);
+function stepFrames(totalMs, sample = null) {
+    const end = clock + totalMs;
+    while (clock < end) {
+        clock = Math.min(end, clock + 1000 / 120);
+        if (sample) sample();
+        if (timer && clock >= timer.due) {
+            timer.due += timer.ms;
+            timer.fn();
+        }
     }
 }
 
@@ -139,7 +143,16 @@ stepFrames(4000);
 ok('limits idle redraws to 15 fps plus the initial paint', paints >= 59 && paints <= 62,
     `paints in four seconds=${paints}`);
 stopBreathing();
-ok('releases the pending frame when stopped', pendingFrame === null);
+ok('releases the idle timer when stopped', timer === null);
+
+paints = 0;
+startBreathing({ params: () => PARAMS, onFrame: () => paints++ });
+let lastScale = 1;
+stepFrames(1000, () => { lastScale = getBreathingOffset().scale; });
+ok('parallax sees a moving breath without redundant redraws', paints === 1 && lastScale > 1.005);
+stepFrames(200);
+ok('resumes idle painting after parallax settles', paints >= 3);
+stopBreathing();
 
 // The tuning values are read per frame rather than kept from the start, so a
 // slider drag is felt at once instead of at the end of the breath in progress.
@@ -150,7 +163,7 @@ stepFrames(3000);
 ok('reads the tuning values every frame', lastOffset.scale > 1.0005, `scale=${lastOffset.scale}`);
 tunable.depth = 0;
 tunable.rise = 0;
-stepFrames(1000 / 60);
+stepFrames(1000 / 15);
 ok('drops the swell when the depth and rise go back to zero',
     lastOffset.scale === 1 && lastOffset.rise === 0,
     `scale=${lastOffset.scale} lift=${lastOffset.rise}`);

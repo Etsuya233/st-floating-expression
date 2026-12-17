@@ -36,9 +36,8 @@ let readParams = () => ({});
 let emitFrame = () => {};
 
 let running = false;
-let rafId = null;
+let paintTimer = null;
 let lastFrameTime = 0;
-let nextPaintTime = 0;
 /** Position within the current breath, 0 to 1. */
 let phase = 0;
 /** Breaths taken since the loop started, kept fractional. */
@@ -106,11 +105,8 @@ function nextJitter(params) {
     return 1 + (Math.random() * 2 - 1) * clamp(params.variation, 0, 1) * PERIOD_JITTER;
 }
 
-function step(now) {
-    rafId = null;
-
-    const params = readParams();
-    const delta = lastFrameTime ? Math.min(MAX_FRAME_MS, now - lastFrameTime) : 0;
+function advanceBreath(now, params) {
+    const delta = Math.min(MAX_FRAME_MS, now - lastFrameTime);
     lastFrameTime = now;
 
     // Read the pace per frame rather than per breath, so dragging the slider
@@ -123,16 +119,6 @@ function step(now) {
         phase %= 1;
         jitter = nextJitter(params);
     }
-
-    // A disabled effect releases its transform immediately. Otherwise stay
-    // on cadence across small timing variations and skip missed intervals.
-    if (params.depth <= 0 && params.rise <= 0) nextPaintTime = now;
-    if (now >= nextPaintTime) {
-        if (now - nextPaintTime >= PAINT_INTERVAL_MS) nextPaintTime = now;
-        nextPaintTime += PAINT_INTERVAL_MS;
-        emitFrame();
-    }
-    rafId = requestAnimationFrame(step);
 }
 
 // =============================================================
@@ -154,21 +140,24 @@ export function startBreathing({ params, onFrame }) {
     phase = 0;
     cycles = 0;
     jitter = nextJitter(readParams());
-    lastFrameTime = 0;
-    nextPaintTime = 0;
+    lastFrameTime = performance.now();
 
     // A breath starts at rest, so the sprite does not jump when the effect is
     // switched on or when a different sprite is put in its place.
+    // Parallax samples the breath when drawing the sprite. Only request
+    // a separate paint if it hasn't drawn during the last half interval.
+    paintTimer = setInterval(() => {
+        if (performance.now() - lastFrameTime >= PAINT_INTERVAL_MS / 2) emitFrame();
+    }, PAINT_INTERVAL_MS);
     emitFrame();
-    rafId = requestAnimationFrame(step);
 }
 
 export function stopBreathing() {
     if (!running) return;
 
     running = false;
-    if (rafId !== null) cancelAnimationFrame(rafId);
-    rafId = null;
+    clearInterval(paintTimer);
+    paintTimer = null;
     lastFrameTime = 0;
 
     // Hand the sprite back to the other effects, without the breath.
@@ -186,5 +175,7 @@ export function isBreathingRunning() {
  */
 export function getBreathingOffset() {
     if (!running) return null;
-    return breathOffset(phase, cycles, readParams());
+    const params = readParams();
+    advanceBreath(performance.now(), params);
+    return breathOffset(phase, cycles, params);
 }

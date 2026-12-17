@@ -281,14 +281,25 @@ while the device lies nearly flat. The reset
 icon in the **Parallax** card header puts every parallax value back to its
 default after a confirmation.
 
+**Motion diagnostics** records up to 30 seconds on demand. Start recording,
+tilt the device, open and close the panel that causes stutter, keep tilting,
+then tap the chat. Return to the same section for the report. Each row shows
+elapsed time, sample length, browser frame callbacks, the 95th percentile
+callback interval, sensor event counts, parallax frames and the input source.
+Event times are milliseconds from the start. A paused or settled spring
+can report zero parallax frames. The report stays on this page and contains
+no chat text or sensor values. Recording itself requests animation frames,
+so leave it off for idle power tests.
+
 ### Breathing
 
 In Window and Fullscreen modes, the sprite swells as it takes a
 breath, lifts a little on the way in, and settles back.
 Nothing about it follows the chat, so it keeps moving while the model is quiet.
 Idle breathing redraws at up to 15 frames per second. Parallax still follows
-motion independently. Both effects pause while the tab is hidden or the STE
-Phone dialog is open. Closing the phone resumes the effects you enabled.
+motion independently. Both effects and reading playback pause while the tab
+is hidden, the STE Phone dialog is open, or STE Memory covers a narrow screen
+(under 768 CSS pixels). They resume when the chat is visible again.
 
 1. Turn on **Breathing** under **Motion**
 2. Set **Rate** (breaths per minute — 12 is a calm resting rate) and **Depth**

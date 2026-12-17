@@ -95,6 +95,21 @@ test('an upright turn counts as movement and recenters after it stops', t => {
     assert.ok(Math.abs(getParallaxTilt().x) < 0.01);
 });
 
+test('steady sensor readings share one wake-up while the spring is parked', t => {
+    const { orient, advance } = start(t, { recenterDelay: 6000 });
+    orient(0, 90, 0);
+    orient(20, 90, 0);
+    advance(3500);
+    assert.equal(setTimeout.mock.callCount(), 1);
+    for (let i = 0; i < 60; i++) {
+        orient(20, 90, 0);
+        advance(17);
+    }
+    assert.equal(setTimeout.mock.callCount(), 1);
+    advance(1700);
+    assert.equal(getParallaxStatus().recentring, true);
+});
+
 test('rotating the phone in the screen plane restarts the recenter delay', t => {
     const { orient, advance } = start(t);
     orient(0, 0, 0);

@@ -7,6 +7,57 @@ const source = readFileSync(new URL('./index.js', import.meta.url), 'utf8').repl
 const resolution = source.slice(source.indexOf('function resolveSpriteFolderName'), source.indexOf('//  Rendering'));
 const processing = source.slice(source.indexOf('async function processMessage'), source.indexOf('/** Get the last non-user'));
 
+test('rapid changes release the previous fade and covered sprites switch without a fade', () => {
+    const outgoing = new Set();
+    const image = {
+        src: 'first.png',
+        not() { return this; },
+        attr(key, value) {
+            if (value === undefined) return this[key];
+            this[key] = value;
+        },
+        clone() {
+            const animation = { cancel() { this.cancelled = true; } };
+            const node = {
+                animate: () => animation,
+                getAnimations: () => [animation],
+                remove: () => outgoing.delete(node),
+            };
+            return { 0: node, addClass() {}, remove: node.remove };
+        },
+    };
+    const holder = {
+        length: 1,
+        hasClass: () => false,
+        append: clone => outgoing.add(clone[0]),
+        find: selector => selector === 'img.fe-sprite' ? image : {
+            each: fn => outgoing.forEach(node => fn(0, node)),
+        },
+    };
+    const set = new Function('holder', `
+        const $ = () => holder, getSettings = () => ({ displayMode: 'fullscreen' });
+        let currentImageSrc, currentExpression, motionPaused;
+        function syncSpriteMotion() {}
+        function applySpriteTransform() {}
+        function setMotionTransform(node, value) { node.transform = value; }
+        ${source.slice(source.indexOf('function setSprite('), source.indexOf('/**\n * Render the custom HTML'))}
+        return (src, paused = false) => { motionPaused = paused; setSprite(src); };
+    `)(holder);
+    set('second.png');
+    const [first] = outgoing;
+    set('third.png');
+    assert.equal(first.getAnimations()[0].cancelled, true);
+    assert.equal(first.transform, '');
+    assert.equal(outgoing.size, 1);
+    const [second] = outgoing;
+    second.getAnimations()[0].onfinish();
+    assert.equal(second.transform, '');
+    assert.equal(outgoing.size, 0);
+    set('fourth.png', true);
+    assert.equal(image.src, 'fourth.png');
+    assert.equal(outgoing.size, 0);
+});
+
 function loadRenderer({ initialPack = '', fetchSpritesList }) {
     const fixture = { pack: initialPack, fetchSpritesList, rendered: [] };
     fixture.processMessage = new Function('fixture', `

@@ -19,6 +19,8 @@
 // coast a little past the target before it settles.
 // ==============================================================
 
+import { motionTrace } from './motion-diagnostics.js';
+
 /** Frame time the smoothing factors are calibrated against, in ms. */
 const FRAME_MS = 16.7;
 /** Below this the animation has settled and the loop stops. */
@@ -57,6 +59,7 @@ const FADE_TURN_END = 150;
 const SETTLE_ANGLE = 0.05;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const coarsePointer = window.matchMedia('(pointer: coarse)');
 
 /** Reads the tuning values, supplied by the caller on start. */
 let readParams = () => ({});
@@ -147,7 +150,7 @@ function permissionRequired() {
  */
 export function resolveSource(source) {
     if (source === 'motion' || source === 'pointer') return source;
-    return window.matchMedia('(pointer: coarse)').matches ? 'motion' : 'pointer';
+    return coarsePointer.matches ? 'motion' : 'pointer';
 }
 
 /**
@@ -299,6 +302,7 @@ function normalizeTilt(degrees, params) {
 
 function onDeviceOrientation(event) {
     if (!Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) return;
+    if (motionTrace) motionTrace.orientation++;
     const beta = toRad(event.beta);
     const gamma = toRad(event.gamma);
     const absolute = event.absolute === true;
@@ -419,11 +423,9 @@ function isAdapting() {
  * quiet for good at that point.
  */
 function armRecenterWakeUp() {
-    if (wakeUpTimer !== null) {
-        clearTimeout(wakeUpTimer);
-        wakeUpTimer = null;
-    }
-
+    // An earlier wake-up rechecks the current posture and delay. A steady
+    // stream of identical readings must not keep replacing the same timer.
+    if (wakeUpTimer !== null) return;
     if (!running || !neutral || !latestPose) return;
     const params = readParams();
     if (!params.autoRecenter) return;
@@ -472,6 +474,7 @@ function updateTiltTarget() {
 }
 
 function onDeviceMotion(event) {
+    if (motionTrace) motionTrace.motion++;
     const params = readParams();
     const rate = event.rotationRate;
 
@@ -653,6 +656,7 @@ function requestTick() {
 
 function step(now) {
     rafId = null;
+    if (motionTrace) motionTrace.frames++;
 
     const delta = lastFrameTime ? Math.min(64, now - lastFrameTime) : FRAME_MS;
     lastFrameTime = now;

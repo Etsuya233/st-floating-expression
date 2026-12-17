@@ -538,6 +538,15 @@
                             <p id="fe_parallax_status" class="fe-status-detail"></p>
 
                             <details class="fe-disclosure">
+                                <summary>Motion diagnostics</summary>
+                                <div class="fe-disclosure-body">
+                                    <small>Start recording, tilt the phone, open and close a panel, then tap the chat. Recording stops after 30 seconds. Only timing and event counts are kept on this page.</small>
+                                    <button type="button" id="fe_trace_start" class="menu_button">Record 30 s</button>
+                                    <textarea id="fe_trace_result" class="text_pole" aria-label="Motion report" readonly hidden rows="8"></textarea>
+                                </div>
+                            </details>
+
+                            <details class="fe-disclosure">
                                 <summary>
                                     <i class="fa-solid fa-chevron-right fe-chevron"></i>
                                     <span>Tuning &amp; recentering</span>

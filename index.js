@@ -30,6 +30,7 @@ import {
 } from './parallax.js';
 import { updateFullscreen } from './fullscreen.js';
 import { observeMotionVisibility, setMotionTransform } from './motion-rendering.js';
+import { bindMotionDiagnostics, motionTrace } from './motion-diagnostics.js';
 import { initQuickControls } from './quick-controls.js';
 import { DEFAULT_SCENE_RULE, initSceneBackground } from './scene-background.js';
 import { initSpritePacks } from './sprite-packs.js';
@@ -817,6 +818,7 @@ function bindSettingsListeners() {
     });
 
     // ── Shared motion parallax ──
+    bindMotionDiagnostics(getParallaxStatus);
     $('#fe_parallax_enabled').on('change', async function () {
         getSettings().fullscreen.parallax.enabled = !!$(this).prop('checked');
         saveSettings();
@@ -1003,8 +1005,9 @@ function shouldRunParallax() {
     if (motionPaused || !parallaxAllowed()) return false;
     if ($(`#${ADJUST_FRAME_ID}`).length) return false;
 
-    const { backgroundDrift, maxShift, intensity } = getSettings().fullscreen.parallax;
-    if (backgroundDrift > 0 && maxShift > 0 && intensity > 0
+    const { backgroundDrift, maxShift, maxAngle, intensity } = getSettings().fullscreen.parallax;
+    if (intensity <= 0 || (maxShift <= 0 && maxAngle <= 0)) return false;
+    if (backgroundDrift > 0 && maxShift > 0
         && !quickControls?.backgroundHidden && sceneBackground?.hasLayer()) return true;
     if (quickControls?.spriteHidden) return false;
 
@@ -1164,7 +1167,12 @@ function updateParallaxStatus() {
 
     if (p.enabled) {
         const waiting = 'Waiting for a sprite or scene background in Fullscreen.';
-        if (status.reducedMotion && !p.ignoreReducedMotion) {
+        if (p.intensity <= 0 || (p.maxShift <= 0 && p.maxAngle <= 0)) {
+            badge = 'No effect';
+            tone = 'warn';
+            detail = 'Set intensity and at least one of shift or angle above zero.';
+            warning = true;
+        } else if (status.reducedMotion && !p.ignoreReducedMotion) {
             badge = 'Paused';
             tone = 'warn';
             detail = 'Your system asks for reduced motion.';
@@ -1917,27 +1925,30 @@ function setSprite(imageSrc) {
 
     // Crossfade
     const prevSrc = img.attr('src');
-    const reading = getSettings().readingMode;
-    if (reading) holder.find('.fe-sprite-leaving').stop().remove();
-    if (prevSrc && prevSrc !== imageSrc && (!reading || !holder.hasClass('fe-hidden'))) {
+    const visible = !motionPaused && !holder.hasClass('fe-hidden');
+    // Rapid switches can arrive before a fade ends. Keep only one outgoing
+    // image and avoid writing its inline opacity on every animation frame.
+    holder.find('.fe-sprite-leaving').each((_, image) => {
+        setMotionTransform(image, '');
+        image.getAnimations().forEach(animation => animation.cancel());
+        image.remove();
+    });
+    if (visible && prevSrc && prevSrc !== imageSrc) {
         const clone = img.clone();
-        clone.addClass('fe-sprite-leaving').css('opacity', 1);
+        clone.addClass('fe-sprite-leaving');
         holder.append(clone);
         // Cloning an image does not copy its animation. Match the incoming
         // sprite immediately, even when both motion loops are at rest.
         applySpriteTransform();
-        if (reading) {
-            clone[0].animate({ opacity: [1, 0] }, 250).onfinish = () => clone.remove();
-        } else {
-            clone.animate({ opacity: 0 }, 250, function () {
-                $(this).remove();
-            });
-        }
+        clone[0].animate({ opacity: [1, 0] }, 250).onfinish = () => {
+            setMotionTransform(clone[0], '');
+            clone.remove();
+        };
     }
 
     img.attr('src', imageSrc);
     img.attr('alt', currentExpression || '');
-    if (reading) img[0].animate({ opacity: [0, 1] }, 250);
+    if (visible && getSettings().readingMode) img[0].animate({ opacity: [0, 1] }, 250);
     currentImageSrc = imageSrc;
     // Also the moment the loop gets a sprite to move.
     syncSpriteMotion();
@@ -2311,7 +2322,9 @@ function detectAndRenderFromLastMessage() {
     clearTimeout(streamDebounceTimer);
     if (getSettings().enabled && getSettings().readingMode) {
         if (reader) return reader.refresh();
-        reader = createReader({ getContext, getSettings, onCue: renderReadingCue, scenes: sceneBackground });
+        reader = createReader({
+            getContext, getSettings, onCue: renderReadingCue, scenes: sceneBackground, paused: motionPaused,
+        });
         reader.start();
         return;
     }
@@ -2461,6 +2474,9 @@ jQuery(async () => {
     // 5. Bind events
     observeMotionVisibility(paused => {
         motionPaused = paused;
+        motionTrace?.mark(paused ? 'pause' : 'resume');
+        if (reader && paused) ++spriteRenderVersion;
+        reader?.setPaused(paused);
         syncSpriteMotion();
     });
     eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);

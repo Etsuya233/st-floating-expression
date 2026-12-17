@@ -29,15 +29,30 @@ test('sprite and scene each reuse one paused effect, skip duplicates and release
     ]);
 });
 
-test('motion resumes only when the page is visible and STE Phone is closed', t => {
+function visibilityFixture(t) {
     const watches = new Map();
     const nodes = new Map();
     const body = {};
     const root = { getElementById: id => nodes.get(id) };
     const panel = { open: true };
+    const desktop = Object.assign(new EventTarget(), { matches: false });
+    const memoryHost = { querySelector: selector => nodes.get(selector.slice(1)) };
+    const memoryPanel = {
+        ariaHidden: 'false',
+        getAttribute(name) {
+            assert.equal(name, 'aria-hidden');
+            return this.ariaHidden;
+        },
+    };
     const page = Object.assign(new EventTarget(), {
         body, hidden: false, getElementById: id => nodes.get(id),
     });
+    globalThis.window = {
+        matchMedia(query) {
+            assert.equal(query, '(min-width: 768px)');
+            return desktop;
+        },
+    };
     globalThis.document = page;
     globalThis.MutationObserver = class {
         constructor(callback) { this.callback = callback; }
@@ -48,10 +63,15 @@ test('motion resumes only when the page is visible and STE Phone is closed', t =
         disconnect() { watches.delete(this.target); }
     };
     t.after(() => {
+        delete globalThis.window;
         delete globalThis.document;
         delete globalThis.MutationObserver;
     });
+    return { watches, nodes, body, root, panel, page, desktop, memoryHost, memoryPanel };
+}
 
+test('motion resumes only when the page is visible and STE Phone is closed', t => {
+    const { watches, nodes, body, root, panel, page } = visibilityFixture(t);
     const changes = [];
     observeMotionVisibility(paused => changes.push(paused));
     assert.deepEqual(watches.get(body).options, { childList: true });
@@ -78,4 +98,59 @@ test('motion resumes only when the page is visible and STE Phone is closed', t =
     watches.get(body).callback();
     assert.equal(watches.has(panel), false);
     assert.deepEqual(changes, [true, false, true, false]);
+});
+
+test('a pre-mounted Memory panel covers chat only below the desktop breakpoint', t => {
+    const { watches, nodes, body, desktop, memoryHost, memoryPanel } = visibilityFixture(t);
+    nodes.set('ste-memory-frontend-host', memoryHost);
+    nodes.set('ste-memory-app', memoryPanel);
+    const changes = [];
+    observeMotionVisibility(paused => changes.push(paused));
+    assert.deepEqual(changes, [true]);
+    desktop.matches = true;
+    desktop.dispatchEvent(new Event('change'));
+    assert.deepEqual(changes, [true, false]);
+    desktop.matches = false;
+    desktop.dispatchEvent(new Event('change'));
+    nodes.delete('ste-memory-app');
+    watches.get(memoryHost).callback();
+    assert.equal(watches.has(memoryPanel), false);
+    assert.deepEqual(changes, [true, false, true, false]);
+    nodes.set('ste-memory-app', memoryPanel);
+    watches.get(memoryHost).callback();
+    nodes.delete('ste-memory-frontend-host');
+    watches.get(body).callback();
+    assert.equal(watches.has(memoryHost), false);
+    assert.equal(watches.has(memoryPanel), false);
+    assert.deepEqual(changes, [true, false, true, false, true, false]);
+});
+
+test('Memory mounts asynchronously and closing it does not override Phone or a hidden page', t => {
+    const { watches, nodes, body, root, panel, page, memoryHost, memoryPanel } = visibilityFixture(t);
+    const changes = [];
+    observeMotionVisibility(paused => changes.push(paused));
+    nodes.set('ste-memory-frontend-host', memoryHost);
+    watches.get(body).callback();
+    assert.deepEqual(watches.get(memoryHost).options, { childList: true });
+    memoryPanel.ariaHidden = 'true';
+    nodes.set('ste-memory-app', memoryPanel);
+    watches.get(memoryHost).callback();
+    assert.deepEqual(watches.get(memoryPanel).options, { attributeFilter: ['aria-hidden'] });
+    assert.deepEqual(changes, []);
+    memoryPanel.ariaHidden = 'false';
+    watches.get(memoryPanel).callback();
+    assert.deepEqual(changes, [true]);
+    nodes.set('ste-phone-host', { shadowRoot: root });
+    nodes.set('ste-phone-panel', panel);
+    watches.get(body).callback();
+    memoryPanel.ariaHidden = 'true';
+    watches.get(memoryPanel).callback();
+    page.hidden = true;
+    page.dispatchEvent(new Event('visibilitychange'));
+    panel.open = false;
+    watches.get(panel).callback();
+    assert.deepEqual(changes, [true]);
+    page.hidden = false;
+    page.dispatchEvent(new Event('visibilitychange'));
+    assert.deepEqual(changes, [true, false]);
 });
