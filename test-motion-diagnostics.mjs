@@ -44,6 +44,51 @@ test('motion recording is opt-in, stops automatically and can be stopped early',
     assert.equal(frame, null);
 });
 
+test('copy report supports LAN HTTP, secure clipboard and manual selection', async t => {
+    const start = new EventTarget(), copy = new EventTarget(), status = {};
+    const report = { hidden: true, focus() {}, select() {}, setSelectionRange: t.mock.fn() };
+    const writeText = t.mock.fn(async () => {});
+    const execCommand = t.mock.fn(() => true);
+    copy.focus = () => {};
+    globalThis.document = Object.assign(new EventTarget(), {
+        execCommand,
+        getElementById: id => ({
+            fe_trace_start: start, fe_trace_result: report, fe_trace_copy: copy, fe_trace_copy_status: status,
+        })[id],
+    });
+    globalThis.requestAnimationFrame = () => 1;
+    globalThis.cancelAnimationFrame = () => {};
+    globalThis.isSecureContext = false;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    t.after(() => { delete globalThis.isSecureContext; delete navigator.clipboard; });
+    bindMotionDiagnostics(() => ({ source: 'motion' }));
+    const click = el => el.dispatchEvent(new Event('click'));
+    click(start);
+    assert.ok(copy.hidden);
+    click(start);
+    assert.equal(copy.hidden, false);
+    click(copy);
+    assert.equal(writeText.mock.callCount(), 0);
+    assert.deepEqual(execCommand.mock.calls[0].arguments, ['copy']);
+    assert.deepEqual(report.setSelectionRange.mock.calls[0].arguments, [0, report.value.length]);
+    assert.equal(status.textContent, 'Report copied.');
+
+    globalThis.isSecureContext = true;
+    click(copy);
+    await Promise.resolve();
+    assert.deepEqual(writeText.mock.calls[0].arguments, [report.value]);
+    assert.equal(execCommand.mock.callCount(), 1);
+    writeText.mock.mockImplementation(async () => { throw new Error('denied'); });
+    execCommand.mock.mockImplementation(() => false);
+    click(copy);
+    await Promise.resolve();
+    assert.match(status.textContent, /Long-press/);
+    click(start);
+    assert.ok(copy.hidden);
+    assert.equal(status.textContent, '');
+    click(start);
+});
+
 test('drawer recording reports state changes without copying arbitrary identifiers', t => {
     const bar = new EventTarget();
     const button = new EventTarget();

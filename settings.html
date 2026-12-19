@@ -541,7 +541,11 @@
                                 <summary>Motion diagnostics</summary>
                                 <div class="fe-disclosure-body">
                                     <small>Keep tilting. Open Characters, close it with the same icon and wait 7 seconds before tapping the chat. During recording, the test removes focus from the touched Characters or Extensions button 3 seconds after it closes. Only timing, event counts and UI states are recorded locally.</small>
-                                    <button type="button" id="fe_trace_start" class="menu_button">Focus test · 30 s</button>
+                                    <div class="fe-action-row">
+                                        <button type="button" id="fe_trace_start" class="menu_button">Focus test · 30 s</button>
+                                        <button type="button" id="fe_trace_copy" class="menu_button" hidden>Copy report</button>
+                                    </div>
+                                    <small id="fe_trace_copy_status" role="status"></small>
                                     <textarea id="fe_trace_result" class="text_pole" aria-label="Motion report" readonly hidden rows="8"></textarea>
                                 </div>
                             </details>

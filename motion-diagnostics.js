@@ -166,21 +166,55 @@ function record(getStatus, done) {
     return stop;
 }
 
+async function copyReport(report, button, status) {
+    const text = report.value;
+    if (!text || report.hidden) return;
+    let copied = false;
+    if (globalThis.isSecureContext && navigator.clipboard?.writeText) {
+        try {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+        } catch {
+            // The WebView can deny clipboard access even in a secure context.
+        }
+    }
+    if (report.hidden || report.value !== text) return;
+    if (!copied) {
+        // Keep this synchronous on LAN HTTP so the tap still authorizes copy.
+        report.focus({ preventScroll: true });
+        report.select();
+        report.setSelectionRange(0, text.length);
+        try {
+            copied = document.execCommand('copy');
+        } catch {
+            // Leave the actual report selected for the native copy menu.
+        }
+        if (copied) button.focus({ preventScroll: true });
+    }
+    status.textContent = copied ? 'Report copied.' : 'Report selected. Long-press the text and choose Copy.';
+}
+
 export function bindMotionDiagnostics(getStatus) {
     const button = document.getElementById('fe_trace_start');
     const report = document.getElementById('fe_trace_result');
     if (!button || !report) return;
+    const copy = document.getElementById('fe_trace_copy');
+    const status = document.getElementById('fe_trace_copy_status');
+    if (copy && status) copy.addEventListener('click', () => copyReport(report, copy, status));
     const label = button.textContent;
     let stop;
     button.addEventListener('click', () => {
         if (stop) return stop();
         report.hidden = true;
+        if (copy) copy.hidden = true;
+        if (status) status.textContent = '';
         button.textContent = 'Stop recording';
         stop = record(getStatus, text => {
             stop = null;
             button.textContent = label;
             report.value = text;
             report.hidden = false;
+            if (copy && status) copy.hidden = false;
         });
     });
 }

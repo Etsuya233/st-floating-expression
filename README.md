@@ -288,7 +288,9 @@ then tap the chat. Three seconds after a touch closes Characters or Extensions,
 the test blurs that button if it still has focus. Look for `blur-characters`
 and `after-focus-none-hover-characters`. Compare the frame rate before blur,
 after blur and after the tap. Stopping the recording cancels the test.
-Return to the same section for the report. Each row shows
+Return to the same section and tap **Copy report**. On plain HTTP this
+copies the selected text. If the WebView blocks copying, long-press the
+selected report and choose **Copy**. Each row shows
 elapsed time, sample length, browser frame callbacks, the 95th percentile
 and longest callback intervals, sensor event counts, parallax frames and the input source.
 Event times are milliseconds from the start. Look for drawer open and close,
