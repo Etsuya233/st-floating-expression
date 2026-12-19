@@ -31,7 +31,7 @@ test('motion recording is opt-in, stops automatically and can be stopped early',
     for (; now <= 1000; now += 10) frame();
     now = 30000;
     timeout();
-    assert.match(report.value, /1\.00 1000 51 10 500 1 0 1 motion resume@500 tap@500/);
+    assert.match(report.value, /1\.00 1000 51 10 500 1 0 1 motion focus-test@0 resume@500 tap@500/);
     assert.equal(report.hidden, false);
     assert.equal(motionTrace, null);
     assert.equal(frame, null);
@@ -80,4 +80,69 @@ test('drawer recording reports state changes without copying arbitrary identifie
     assert.match(report.value, /open-other@.*focus-characters@.*hover-characters@.*open-characters@.*close-characters@.*focus-none@.*hover-none@/);
     assert.doesNotMatch(report.value, /private-plugin-name/);
     assert.ok(disconnected);
+});
+
+test('focus test only blurs the touched drawer toggle after an uninterrupted delay', t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const bar = new EventTarget(), button = new EventTarget(), report = {};
+    let open = false, notify;
+    const drawer = { querySelector: () => panel, closest: () => drawer };
+    const panel = { id: 'right-nav-panel', parentElement: drawer, classList: { contains: () => open } };
+    const toggle = { parentElement: drawer, contains: el => el === icon };
+    const icon = {
+        matches: () => true, isConnected: true,
+        closest: selector => selector === '.drawer-toggle' ? toggle : drawer,
+        blur: t.mock.fn(() => { document.activeElement = null; }),
+    };
+    bar.querySelectorAll = () => [panel];
+    bar.querySelector = () => drawer;
+    globalThis.MutationObserver = class {
+        constructor(fn) { notify = fn; }
+        observe() {}
+        disconnect() {}
+    };
+    t.after(() => { delete globalThis.MutationObserver; });
+    globalThis.document = Object.assign(new EventTarget(), {
+        getElementById: id => ({ fe_trace_start: button, fe_trace_result: report, 'top-settings-holder': bar })[id],
+    });
+    globalThis.requestAnimationFrame = () => 1;
+    globalThis.cancelAnimationFrame = () => {};
+    bindMotionDiagnostics(() => ({ source: 'motion' }));
+    const click = () => button.dispatchEvent(new Event('click'));
+    const change = value => {
+        open = value;
+        notify([{ target: panel }]);
+    };
+    function close(pointerType = 'touch') {
+        change(true);
+        document.activeElement = icon;
+        document.dispatchEvent(Object.defineProperties(new Event('pointerdown'), {
+            pointerType: { value: pointerType }, target: { value: icon },
+        }));
+        change(false);
+    }
+    click();
+    close();
+    t.mock.timers.tick(2999);
+    assert.equal(icon.blur.mock.callCount(), 0);
+    t.mock.timers.tick(1);
+    assert.equal(icon.blur.mock.callCount(), 1);
+    click();
+    assert.match(report.value, /blur-characters@.*after-focus-none-hover-characters@/);
+    click();
+    close('mouse');
+    t.mock.timers.tick(3100);
+    close();
+    document.activeElement = {};
+    t.mock.timers.tick(3100);
+    close();
+    change(true);
+    t.mock.timers.tick(3100);
+    close();
+    document.dispatchEvent(new Event('keydown'));
+    t.mock.timers.tick(3100);
+    close();
+    click();
+    t.mock.timers.tick(3100);
+    assert.equal(icon.blur.mock.callCount(), 1);
 });

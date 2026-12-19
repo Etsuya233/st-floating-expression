@@ -17,15 +17,62 @@ function traceDrawers(trace, options) {
     const drawers = [...bar.querySelectorAll('.drawer > .drawer-content')];
     const names = new Map(drawers.map(el => [el, drawerNames.get(el.id) ?? 'other']));
     const open = new Set();
+    let touchedToggle, probeTimer;
+    function cancelProbe() {
+        clearTimeout(probeTimer);
+        touchedToggle = null;
+    }
+    document.addEventListener('pointerdown', event => {
+        cancelProbe();
+        if (event.pointerType === 'touch') {
+            touchedToggle = event.target.closest?.('.drawer-toggle');
+        }
+    }, options);
+    for (const type of ['keydown', 'pointercancel', 'visibilitychange']) {
+        document.addEventListener(type, cancelProbe, options);
+    }
+    options.signal.addEventListener('abort', cancelProbe);
+
+    // Separate losing focus from the next physical tap. Only intervene on
+    // the exact touched control, never on an editor or another drawer.
+    function probeAfterClose(panel) {
+        const name = names.get(panel);
+        if (name !== 'characters' && name !== 'extensions') return;
+        const toggle = touchedToggle;
+        const icon = document.activeElement;
+        if (!toggle || toggle.parentElement !== panel.parentElement ||
+            !toggle.contains(icon) || !icon.matches('.drawer-icon, .drawer-toggle')) {
+            trace.mark('skip-focus-' + name);
+            return;
+        }
+        trace.mark('armed-' + name);
+        probeTimer = setTimeout(() => {
+            if (document.hidden || open.size || !icon.isConnected ||
+                document.activeElement !== icon || !toggle.contains(icon)) {
+                trace.mark('skip-focus-' + name);
+                return;
+            }
+            snapshot();
+            trace.mark('blur-' + name);
+            icon.blur();
+            snapshot();
+            trace.mark('after-focus-' + focus + '-hover-' + hover);
+        }, 3000);
+    }
     const observer = new MutationObserver(records => {
         for (const { target } of records) track(target);
     });
     function track(el) {
         const active = el.classList.contains('openDrawer');
         if (active === open.has(el)) return;
-        if (active) open.add(el);
-        else open.delete(el);
+        if (active) {
+            open.add(el);
+            cancelProbe();
+        } else {
+            open.delete(el);
+        }
         trace.mark((active ? 'open-' : 'close-') + names.get(el));
+        if (!active) probeAfterClose(el);
     }
     for (const drawer of drawers) {
         track(drawer);
@@ -33,7 +80,7 @@ function traceDrawers(trace, options) {
     }
     options.signal.addEventListener('abort', () => observer.disconnect());
     function transition(event) {
-        if (!names.has(event.target) || !['height', 'display'].includes(event.propertyName)) return;
+        if (!names.has(event.target) || !['height', 'display', 'clip-path', 'translate'].includes(event.propertyName)) return;
         const phase = event.type === 'transitioncancel' ? 'cancel' : 'end';
         trace.mark(phase + '-' + names.get(event.target) + '-' + event.propertyName);
     }
@@ -77,6 +124,7 @@ function record(getStatus, done) {
         },
     };
     motionTrace = trace;
+    trace.mark('focus-test');
 
     function flush(now) {
         intervals.sort((a, b) => a - b);

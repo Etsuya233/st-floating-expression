@@ -281,9 +281,14 @@ while the device lies nearly flat. The reset
 icon in the **Parallax** card header puts every parallax value back to its
 default after a confirmation.
 
-**Motion diagnostics** records up to 30 seconds on demand. Start recording,
-tilt the device, open and close the panel that causes stutter, keep tilting
-for five seconds, then tap the chat. Return to the same section for the report. Each row shows
+**Motion diagnostics · experimental focus test** records up to 30 seconds on demand.
+Tap **Focus test · 30 s**, tilt the device, open Characters and close it with
+the same icon. Keep tilting without touching the screen for seven seconds,
+then tap the chat. Three seconds after a touch closes Characters or Extensions,
+the test blurs that button if it still has focus. Look for `blur-characters`
+and `after-focus-none-hover-characters`. Compare the frame rate before blur,
+after blur and after the tap. Stopping the recording cancels the test.
+Return to the same section for the report. Each row shows
 elapsed time, sample length, browser frame callbacks, the 95th percentile
 and longest callback intervals, sensor event counts, parallax frames and the input source.
 Event times are milliseconds from the start. Look for drawer open and close,
