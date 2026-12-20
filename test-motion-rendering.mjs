@@ -1,6 +1,53 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { observeMotionVisibility, setMotionTransform } from './motion-rendering.js';
+import { bindDrawerTouchFocus, observeMotionVisibility, setMotionTransform } from './motion-rendering.js';
+
+test('only a physical touch releases the same focused drawer icon while motion runs', t => {
+    const listeners = {};
+    const bar = { addEventListener(type, handler) { listeners[type] = handler; } };
+    const frames = [];
+    const released = [];
+    let moving = true;
+    globalThis.document = { getElementById: () => bar };
+    globalThis.requestAnimationFrame = callback => frames.push(callback);
+    t.after(() => { delete globalThis.requestAnimationFrame; delete globalThis.document; });
+    bindDrawerTouchFocus(() => moving, name => released.push(name));
+    const toggle = { parentElement: { id: 'rightNavHolder' }, contains: el => el === icon };
+    const icon = {
+        closest: () => toggle,
+        matches: () => true,
+        blur: () => { document.activeElement = null; },
+    };
+    const click = { target: icon, isTrusted: true, detail: 1 };
+    function tap(pointerType = 'touch', event = click) {
+        document.activeElement = icon;
+        listeners.pointerdown({ target: icon, pointerType });
+        listeners.click(event);
+    }
+    tap();
+    assert.equal(document.activeElement, icon);
+    frames.shift()();
+    assert.equal(document.activeElement, null);
+    assert.deepEqual(released, ['characters']);
+    tap();
+    const editor = {};
+    document.activeElement = editor;
+    frames.shift()();
+    assert.equal(document.activeElement, editor);
+    tap('mouse');
+    tap('touch', { ...click, detail: 0 });
+    tap('touch', { ...click, isTrusted: false });
+    tap('touch', { ...click, target: { closest: () => null } });
+    for (const cancel of ['pointercancel', 'keydown']) {
+        listeners.pointerdown({ target: icon, pointerType: 'touch' });
+        listeners[cancel]();
+        listeners.click(click);
+    }
+    moving = false;
+    tap();
+    assert.equal(frames.length, 0);
+    assert.deepEqual(released, ['characters']);
+});
 
 test('sprite and scene each reuse one paused effect, skip duplicates and release it on reset', () => {
     const effects = [];

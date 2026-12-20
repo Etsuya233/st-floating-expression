@@ -23,6 +23,34 @@ export function setMotionTransform(element, transform) {
     }
 }
 
+/** A touched drawer icon can keep motion slow even after the panel closes.
+ * Let the host handle the click first. Never blur a new focus target. */
+export function bindDrawerTouchFocus(isMoving, onRelease) {
+    const bar = document.getElementById('top-settings-holder');
+    if (!bar) return;
+    const selector = ':is(#extensions-settings-button, #rightNavHolder) > .drawer-toggle';
+    const capture = { capture: true, passive: true };
+    let touched;
+    const reset = () => { touched = null; };
+    bar.addEventListener('pointerdown', event => {
+        touched = event.pointerType === 'touch' ? event.target.closest(selector) : null;
+    }, capture);
+    bar.addEventListener('pointercancel', reset, capture);
+    bar.addEventListener('keydown', reset, capture);
+    bar.addEventListener('click', event => {
+        const toggle = touched;
+        reset();
+        if (!toggle || !event.isTrusted || !event.detail || event.target.closest(selector) !== toggle) return;
+        const icon = document.activeElement;
+        if (!toggle.contains(icon) || !icon.matches('.drawer-icon, .drawer-toggle') || !isMoving()) return;
+        requestAnimationFrame(() => {
+            if (document.activeElement !== icon || !toggle.contains(icon) || !isMoving()) return;
+            icon.blur();
+            onRelease(toggle.parentElement.id === 'rightNavHolder' ? 'characters' : 'extensions');
+        });
+    }, capture);
+}
+
 /** Both plugins mount asynchronously and keep their panels between opens.
  * Watch host changes and panel visibility, never the chat or app contents.
  * Memory covers the viewport below its desktop window breakpoint.

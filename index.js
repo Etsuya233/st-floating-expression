@@ -30,7 +30,7 @@ import {
     stopParallax,
 } from './parallax.js';
 import { updateFullscreen } from './fullscreen.js';
-import { observeMotionVisibility, setMotionTransform } from './motion-rendering.js';
+import { bindDrawerTouchFocus, observeMotionVisibility, setMotionTransform } from './motion-rendering.js';
 import { bindMotionDiagnostics, motionTrace } from './motion-diagnostics.js';
 import { initQuickControls } from './quick-controls.js';
 import { DEFAULT_SCENE_RULE, initSceneBackground } from './scene-background.js';
@@ -2475,6 +2475,10 @@ jQuery(async () => {
     });
 
     // 5. Bind events
+    bindDrawerTouchFocus(
+        () => isBreathingRunning() || getParallaxStatus().running,
+        name => motionTrace?.mark('blur-' + name),
+    );
     observeMotionVisibility(paused => {
         motionPaused = paused;
         motionTrace?.mark(paused ? 'pause' : 'resume');

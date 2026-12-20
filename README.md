@@ -281,13 +281,14 @@ while the device lies nearly flat. The reset
 icon in the **Parallax** card header puts every parallax value back to its
 default after a confirmation.
 
-**Motion diagnostics · experimental focus test** records up to 30 seconds on demand.
-Tap **Focus test · 30 s**, tilt the device, open Characters and close it with
-the same icon. Keep tilting without touching the screen for seven seconds,
-then tap the chat. Three seconds after a touch closes Characters or Extensions,
-the test blurs that button if it still has focus. Look for `blur-characters`
-and `after-focus-none-hover-characters`. Compare the frame rate before blur,
-after blur and after the tap. Stopping the recording cancels the test.
+**Experimental touch focus fix** releases focus from the Characters or
+Extensions toolbar icon on the next frame after a touch opens or closes the
+drawer, while parallax or breathing is running. Keyboard and mouse clicks
+keep focus. This does not pause motion or require recording.
+
+**Motion diagnostics** records up to 30 seconds on demand. Tap **Record 30 s**,
+tilt the device, open and close a drawer, then wait a few seconds before
+tapping the chat. Look for `blur-characters` or `blur-extensions` in the log.
 Return to the same section and tap **Copy report**. On plain HTTP this
 copies the selected text. If the WebView blocks copying, long-press the
 selected report and choose **Copy**. Each row shows
