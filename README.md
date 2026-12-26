@@ -21,6 +21,7 @@ A [SillyTavern](https://github.com/SillyTavern/SillyTavern) extension that detec
 - **Mobile Support** — Responsive layout with touch drag support, handles SillyTavern's mobile CSS transform quirks
 - **Tag Hiding** — Copy a generated regex to use with SillyTavern's Regex extension for hiding expression tags from displayed messages
 - **Fallback Expression** — Configurable fallback when detection fails
+- **Multiple sprites per expression** — Under **Detection & tags**, use the first matching sprite returned by the server (default) or choose randomly each time the extension renders a message or reading cue. Streaming keeps the same choice through completion. Each matching file has the same chance, and repeats are possible.
 
 ## Installation
 

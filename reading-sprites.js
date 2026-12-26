@@ -12,7 +12,8 @@ export function createReadingLoader({ getSettings, resolveSpriteFolderName, fetc
     const images = new Map();
     let generation = 0;
 
-    async function load({ name, label, message }) {
+    async function load(cue) {
+        let { name, label, message } = cue;
         const version = generation;
         const settings = getSettings();
         const folder = name ? readingFolder(name, settings) : resolveSpriteFolderName(message);
@@ -20,10 +21,10 @@ export function createReadingLoader({ getSettings, resolveSpriteFolderName, fetc
         const sprites = await fetchSpritesList(folder);
         if (generation !== version || !sprites?.length) return null;
         label = label.trim().toLowerCase();
-        let path = findSprite(sprites, label);
+        let path = findSprite(sprites, label, cue);
         if (!path && settings.fallbackExpression) {
             label = settings.fallbackExpression.trim().toLowerCase();
-            path = findSprite(sprites, label);
+            path = findSprite(sprites, label, cue);
         }
         if (!path) return null;
 

@@ -64,7 +64,7 @@ function loadRenderer({ initialPack = '', fetchSpritesList }) {
         let spriteRenderVersion = 0;
         let currentExpression = null;
         let currentImageSrc = '';
-        const settings = { enabled: true, fallbackExpression: 'neutral' };
+        const settings = fixture.settings = { enabled: true, fallbackExpression: 'neutral' };
         const getSettings = () => settings;
         const getContext = () => ({ characterId: 0 });
         const getCharaFilename = () => 'alice.png';
@@ -95,6 +95,37 @@ test('uses the selected pack and restores the native override when following the
         { path: 'alice-v4/joy.png', label: 'joy' },
         { path: 'native-folder/joy.png', label: 'joy' },
     ]);
+});
+
+test('keeps the streaming choice through completion and rerolls on each subsequent render', async t => {
+    const sprites = [
+        { label: 'joyful', path: 'other' },
+        { label: 'joy', path: 'first' },
+        { label: 'joy', path: 'second' },
+    ];
+    const renderer = loadRenderer({ fetchSpritesList: async () => sprites });
+    const message = {};
+    const random = t.mock.method(Math, 'random', () => 0.99);
+    await renderer.processMessage('joy', message);
+    renderer.settings.spriteSelection = 'random';
+    await renderer.processMessage('joy', message, true);
+    random.mock.mockImplementation(() => 0);
+    await renderer.processMessage('joy', message, true);
+    await renderer.processMessage('joy', message);
+    await renderer.processMessage('joy', message);
+    await renderer.processMessage('joy', message);
+    assert.deepEqual(renderer.rendered.map(x => x.path), ['first', 'second', 'second', 'second', 'first', 'first']);
+    assert.equal(random.mock.callCount(), 3);
+});
+
+test('randomizes only within the resolved prefix or fallback label', async t => {
+    const sprites = ['joy', 'joy', 'joyful', 'neutral', 'neutral'].map((label, i) => ({ label, path: String(i) }));
+    const renderer = loadRenderer({ fetchSpritesList: async () => sprites });
+    renderer.settings.spriteSelection = 'random';
+    t.mock.method(Math, 'random', () => 0.99);
+    await renderer.processMessage('jo');
+    await renderer.processMessage('missing');
+    assert.deepEqual(renderer.rendered.map(x => x.path), ['1', '4']);
 });
 
 test('looks for the configured fallback in the selected pack', async () => {

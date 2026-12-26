@@ -59,6 +59,7 @@ const DEFAULT_SETTINGS = {
     streamDetection: true,
     streamDebounceMs: 300,
     fallbackExpression: '',
+    spriteSelection: 'first',
     spritePacks: [],
     readingMode: false,
     readingGranularity: 'text',
@@ -395,6 +396,7 @@ function loadSettingsUI() {
     $('#fe_regex_pattern').val(s.regexPattern);
     $('#fe_html_tag_name').val(s.htmlTagName);
     $('#fe_fallback_expression').val(s.fallbackExpression);
+    $('#fe_sprite_selection').val(s.spriteSelection);
     $('#fe_stream_detection').prop('checked', s.streamDetection);
     $('#fe_stream_debounce_ms').val(s.streamDebounceMs);
 
@@ -631,6 +633,13 @@ function bindSettingsListeners() {
         getSettings().fallbackExpression = String($(this).val()).trim();
         reader?.refresh();
         saveSettings();
+    });
+
+    $('#fe_sprite_selection').on('change', function () {
+        getSettings().spriteSelection = this.value;
+        spriteChoices = new WeakMap();
+        saveSettings();
+        if (getSettings().enabled) detectAndRenderFromLastMessage();
     });
 
     $('#fe_stream_detection').on('change', function () {
@@ -1561,19 +1570,25 @@ function resolveSpriteFolderName(message = null) {
     return expressionOverride?.path || avatarFileName;
 }
 
-/** Find a sprite for a label, allowing the existing prefix match. */
-function findSprite(sprites, label) {
+// Keep a choice only until the stream finishes or the preloaded cue is displayed.
+let spriteChoices = new WeakMap();
+
+function findSprite(sprites, label, source) {
     if (!sprites?.length) return null;
 
-    // Exact match
-    const match = sprites.find(s => s.label === label);
-    if (match) return match.path;
+    const match = sprites.find(s => s.label === label)
+        ?? sprites.find(s => s.label.startsWith(label) || label.startsWith(s.label));
+    if (!match) return null;
+    if (getSettings().spriteSelection !== 'random') return match.path;
 
-    // Prefix match
-    const fuzzy = sprites.find(s => s.label.startsWith(label) || label.startsWith(s.label));
-    if (fuzzy) return fuzzy.path;
-
-    return null;
+    // A prefix can match several expressions. Only vary the first matching label.
+    const variants = sprites.filter(s => s.label === match.label);
+    if (variants.length === 1) return match.path;
+    const previous = spriteChoices.get(source);
+    if (variants.includes(previous)) return previous.path;
+    const choice = variants[Math.floor(Math.random() * variants.length)];
+    if (source) spriteChoices.set(source, choice);
+    return choice.path;
 }
 
 // =============================================================
@@ -2258,8 +2273,9 @@ function applyAdjustDrag(e) {
  * Core pipeline: detect expression → resolve sprite → render.
  * @param {string} text Message text
  * @param {object|null} message
+ * @param {boolean} streaming
  */
-async function processMessage(text, message = null) {
+async function processMessage(text, message = null, streaming = false) {
     const version = ++spriteRenderVersion;
     const s = getSettings();
     if (!s.enabled) return;
@@ -2268,6 +2284,7 @@ async function processMessage(text, message = null) {
     let label = detectExpression(text) || fallback;
 
     if (!label) {
+        spriteChoices.delete(message);
         hideHolder();
         currentExpression = null;
         currentImageSrc = '';
@@ -2278,11 +2295,12 @@ async function processMessage(text, message = null) {
     const sprites = folderName ? await fetchSpritesList(folderName) : null;
     if (version !== spriteRenderVersion || !s.enabled) return;
 
-    let imageSrc = findSprite(sprites, label);
+    let imageSrc = findSprite(sprites, label, message);
     if (!imageSrc && fallback && label !== fallback) {
-        imageSrc = findSprite(sprites, fallback);
+        imageSrc = findSprite(sprites, fallback, message);
         if (imageSrc) label = s.fallbackExpression;
     }
+    if (!streaming) spriteChoices.delete(message);
     if (!imageSrc) {
         currentExpression = null;
         currentImageSrc = '';
@@ -2306,6 +2324,7 @@ async function renderReadingCue(cue, neighbors) {
     const version = ++spriteRenderVersion;
     const sprite = cue && await readingLoader.load(cue);
     if (version !== spriteRenderVersion || !reader) return;
+    spriteChoices.delete(cue);
     if (sprite) {
         currentExpression = sprite.label;
         ensureHolder();
@@ -2363,6 +2382,7 @@ function onMessageReceived(messageId) {
 
     if (!message || message.is_user || message.is_system) return;
 
+    if (message === context.chat.at(-1)) clearTimeout(streamDebounceTimer);
     processMessage(message.mes || '', message);
 }
 
@@ -2399,7 +2419,7 @@ function onStreamTokenReceived() {
         const lastMsg = context.chat[context.chat.length - 1];
         if (!lastMsg || lastMsg.is_user || lastMsg.is_system) return;
 
-        processMessage(lastMsg.mes || '', lastMsg);
+        processMessage(lastMsg.mes || '', lastMsg, true);
     }, getSettings().streamDebounceMs);
 }
 
